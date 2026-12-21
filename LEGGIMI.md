@@ -1,4 +1,4 @@
-# Fatture Agenti (uso personale) – v0.1.0
+# Fatture Agenti (uso personale) – v0.2.0
 App per agenti di commercio: mandanti, clienti, provvigioni, controllo estratti conto,
 fatture provvigionali (PDF + XML FatturaPA), riepiloghi Enasarco / FIRR / ritenute.
 Funziona senza internet; i dati restano nel browser del dispositivo.

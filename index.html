@@ -74,6 +74,10 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
   nav a.extra{display:none}
   main{padding:12px;padding-bottom:90px}
   .nascondi-m{display:none}
+  .anteprima .foglio{padding:14px}
+  .anteprima .foglio .riep{width:100%}
+  .anteprima .foglio .due{flex-direction:column;gap:10px}
+  .anteprima .foglio .due>div{width:100%}
 }
 /* stampa fattura */
 @media print{
@@ -82,13 +86,38 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
   #stampa{display:block;padding:0;font-size:12px;color:#000}
   @page{margin:16mm}
 }
-#stampa .intest{display:flex;justify-content:space-between;gap:20px;margin-bottom:24px}
-#stampa .intest div{width:48%}
-#stampa h1{font-size:20px;margin:0 0 4px}
-#stampa table th,#stampa table td{border-bottom:1px solid #999;color:#000}
-#stampa .riep{width:55%;margin-left:auto;margin-top:16px}
-#stampa .riep td{padding:4px 6px}
-#stampa .piede{margin-top:28px;font-size:11px}
+.anteprima{background:#e9edf2;padding:10px;border-radius:8px;overflow:auto;max-height:70vh}
+.anteprima .foglio{background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.15);padding:28px;max-width:800px;margin:0 auto}
+.foglio{color:#000;font-family:Helvetica,Arial,sans-serif;line-height:1.35}
+.foglio table{width:100%;border-collapse:collapse;font-size:1em}
+.foglio th,.foglio td{border-bottom:1px solid #bbb;padding:5px 6px;color:#000;text-transform:none;letter-spacing:0;font-size:1em}
+.foglio th{text-align:left;font-weight:700;border-bottom:2px solid var(--col)}
+.foglio .n{text-align:right;white-space:nowrap}
+.foglio .due{display:flex;justify-content:space-between;gap:24px;margin:14px 0 18px}
+.foglio .due>div{width:48%}
+.foglio .nome{font-size:1.25em;font-weight:700;margin-bottom:2px}
+.foglio .dest .et{font-size:.85em;color:#555}
+.foglio .tit{font-size:1.45em;font-weight:700;margin:6px 0 10px}
+.foglio .logo-sinistra{text-align:left}.foglio .logo-destra{text-align:right}.foglio .logo-centro{text-align:center}
+.foglio .cort{font-size:.85em;color:#555;margin-bottom:8px}
+.foglio .riep{width:60%;margin:14px 0 0 auto}
+.foglio .riep td{border-bottom:1px solid #ddd}
+.foglio .riep .forte td{font-weight:700;border-top:1px solid #000}
+.foglio .riep .netto td{font-weight:700;font-size:1.1em;border:0;padding:7px 6px;color:inherit}
+.foglio .sez{font-weight:700;margin:22px 0 4px}
+.foglio .det{font-size:.88em}
+.foglio .piede{margin-top:24px;font-size:.85em;border-top:1px solid #bbb;padding-top:8px}
+.foglio .piede>div{margin-bottom:4px}
+.foglio .piede .lib{margin-top:10px;color:#444}
+.foglio.mod-moderno .banda{display:flex;align-items:center;gap:18px;color:#fff;padding:14px 18px;border-radius:6px}
+.foglio.mod-moderno .banda img{background:#fff;padding:6px;border-radius:4px}
+.foglio.mod-moderno .banda .bt{flex:1}
+.foglio.mod-moderno .banda .tit{margin:0;color:#fff;letter-spacing:.08em}
+.foglio.mod-moderno th{background:var(--col);color:#fff;border-bottom:0}
+.foglio.mod-essenziale th{border-bottom:1px solid #000}
+.foglio.mod-essenziale .riep .netto td{border-top:2px solid #000}
+.foglio.mod-essenziale .tit{font-size:1.2em}
+@media print{.foglio{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -117,13 +146,14 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.1.0';
+const VERSIONE = '0.2.0';
 
 const DEFAULT = {
   impostazioni: {
     denominazione:'', nome:'', cognome:'', piva:'', cf:'', indirizzo:'', cap:'', comune:'', provincia:'', nazione:'IT',
     email:'', pec:'', telefono:'', iban:'', banca:'',
-    regime:'ordinario',            // ordinario | forfettario
+    regime:'ordinario',            // ordinario | forfettario | minimi
+    ritenutaSi:true,               // false se l'agente è una società di capitali
     tipoAgente:'plurimandatario',  // monomandatario | plurimandatario
     aliquotaIva:22,
     ritenutaAliquota:23,           // %
@@ -133,7 +163,10 @@ const DEFAULT = {
     bolloAddebita:true,
     giorniPagamento:30,
     noteFattura:'',
-    progressivoXml:0
+    progressivoXml:0,
+    diciture:{},                   // testi personalizzati (vuoto = testo standard)
+    pdf:{modello:'classico',colore:'#1f4e79',logo:null,logoPos:'sinistra',logoAltezza:60,carattere:11,
+         dettaglio:true,banca:true,scadenza:true,contatti:true,cortesia:true,piede:''}
   },
   mandanti:[], clienti:[], provvigioni:[], fatture:[],
   meta:{ultimoBackup:null, creato:new Date().toISOString()}
@@ -150,7 +183,10 @@ function carica(){
 }
 function unisci(d){
   const r = structuredClone(DEFAULT);
-  Object.assign(r.impostazioni, d.impostazioni||{});
+  const di=d.impostazioni||{};
+  Object.assign(r.impostazioni, di);
+  r.impostazioni.diciture=Object.assign({}, di.diciture||{});
+  r.impostazioni.pdf=Object.assign(structuredClone(DEFAULT.impostazioni.pdf), di.pdf||{});
   ['mandanti','clienti','provvigioni','fatture'].forEach(k=>r[k]=Array.isArray(d[k])?d[k]:[]);
   Object.assign(r.meta, d.meta||{});
   return r;
@@ -163,7 +199,7 @@ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().c
 
 /* ---------- utilità ---------- */
 const $ = s=>document.querySelector(s);
-const id = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const r2 = n=>Math.round((Number(n)||0)*100+Number.EPSILON*100)/100;
 const num = v=>{ if(typeof v==='number') return v; v=String(v||'').trim().replace(/\s/g,''); if(v.includes(',')) v=v.replace(/\./g,'').replace(',','.'); const n=parseFloat(v); return isNaN(n)?0:n; };
 const eur = n=>(Number(n)||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
@@ -203,22 +239,76 @@ function enasarcoGiaUsato(mid, an, escludiId){
   return S.fatture.filter(f=>f.mandanteId===mid && anno(f.data)===an && f.id!==escludiId && !f.annullata)
     .reduce((s,f)=>s+(f.calc.baseEnasarco||0),0);
 }
-function calcola(righe, imp, mid, data, escludiId){
-  const i = imp;
+// Trattamento fiscale di una fattura: dipende dal regime dell'agente e dalle impostazioni della mandante
+const NATURE = {
+  'N1':'Esclusa ex art. 15 DPR 633/72', 'N2.1':'Non soggetta art. 7-ter DPR 633/72', 'N2.2':'Non soggetta - altri casi',
+  'N3.1':'Non imponibile - esportazioni', 'N3.2':'Non imponibile - cessioni intracomunitarie', 'N4':'Esente', 'N6.9':'Inversione contabile - altri casi'
+};
+const DICITURE_STD = {
+  ritenuta:"Ritenuta d'acconto del {aliquota}% calcolata sul {base}% dell'imponibile, ai sensi dell'art. 25-bis del D.P.R. n. 600/1973.",
+  ritenuta20:"Ritenuta d'acconto del {aliquota}% calcolata sul 20% dell'imponibile, ai sensi dell'art. 25-bis, comma 2, del D.P.R. n. 600/1973 (agente che si avvale in via continuativa di dipendenti o di terzi).",
+  noRitenuta:"Compenso non soggetto a ritenuta d'acconto.",
+  enasarco:"Contributo Enasarco a carico dell'agente ({enasarco}% dell'imponibile), trattenuto e versato dalla preponente.",
+  forfettario:"Operazione senza applicazione dell'IVA, effettuata ai sensi dell'art. 1, commi da 54 a 89, della Legge n. 190/2014 – Regime forfettario.",
+  forfettarioRitenuta:"Compenso non soggetto a ritenuta d'acconto ai sensi dell'art. 1, comma 67, della Legge n. 190/2014.",
+  minimi:"Operazione effettuata ai sensi dell'art. 27, commi 1 e 2, del D.L. n. 98/2011 (regime di vantaggio), senza applicazione dell'IVA ai sensi dell'art. 1, comma 100, della Legge n. 244/2007.",
+  minimiRitenuta:"Compenso non soggetto a ritenuta d'acconto ai sensi del Provvedimento del Direttore dell'Agenzia delle Entrate n. 185820 del 22/12/2011.",
+  ue:"Operazione non soggetta ad IVA ai sensi dell'art. 7-ter del D.P.R. n. 633/1972 – inversione contabile (reverse charge) ai sensi dell'art. 196 della Direttiva 2006/112/CE.",
+  extraue:"Operazione non soggetta ad IVA ai sensi dell'art. 7-ter del D.P.R. n. 633/1972.",
+  bollo:"Imposta di bollo di 2,00 € assolta in modo virtuale ai sensi dell'art. 6 del D.M. 17 giugno 2014."
+};
+const NOMI_DICITURE = {
+  ritenuta:"Ritenuta d'acconto (sul 50%)", ritenuta20:"Ritenuta d'acconto (sul 20%)", noRitenuta:"Ritenuta non applicata (es. agente società di capitali)",
+  enasarco:"Contributo Enasarco", forfettario:"IVA – regime forfettario", forfettarioRitenuta:"Ritenuta – regime forfettario",
+  minimi:"IVA – regime dei minimi", minimiRitenuta:"Ritenuta – regime dei minimi", ue:"IVA – mandante estera UE", extraue:"IVA – mandante extra UE", bollo:"Imposta di bollo"
+};
+const dicitura = (k,i)=> (i.diciture&&i.diciture[k]&&i.diciture[k].trim()) || DICITURE_STD[k];
+function trattamento(i, m){
+  m = m||{};
+  const reg = i.regime||'ordinario';
+  let ivaSi = reg==='ordinario' && (!m.iva || m.iva==='normale');
+  let natura = null, testoIva = null;
+  if(reg==='forfettario'){ natura='N2.2'; testoIva=dicitura('forfettario',i); }
+  else if(reg==='minimi'){ natura='N2.2'; testoIva=dicitura('minimi',i); }
+  else if(m.iva==='ue'){ natura='N2.1'; testoIva=dicitura('ue',i); }
+  else if(m.iva==='extraue'){ natura='N2.1'; testoIva=dicitura('extraue',i); }
+  else if(m.iva==='altro'){ natura=m.natura||'N4'; testoIva=m.dicituraIva||NATURE[natura]; }
+  const ritSi = reg==='ordinario' && i.ritenutaSi!==false && m.ritenuta!==false && !(m.iva==='ue'||m.iva==='extraue');
+  let testoRit;
+  if(reg==='forfettario') testoRit=dicitura('forfettarioRitenuta',i);
+  else if(reg==='minimi') testoRit=dicitura('minimiRitenuta',i);
+  else if(ritSi) testoRit=dicitura(num(i.ritenutaBase)===20?'ritenuta20':'ritenuta',i);
+  else testoRit=dicitura('noRitenuta',i);
+  const enaSi = m.enasarco!==false && !(m.enasarco===undefined && (m.iva==='ue'||m.iva==='extraue'));
+  return {ivaSi, natura, testoIva, ritSi, testoRit, enaSi, regime:reg};
+}
+function calcola(righe, imp, mid, data, escludiId, mSnap){
+  const i = imp, m = mSnap||mand(mid)||{};
+  const t = trattamento(i,m);
   const provv = r2(righe.filter(r=>r.tipo!=='bollo').reduce((s,r)=>s+num(r.importo),0));
-  const forf = i.regime==='forfettario';
-  const iva = forf?0:r2(provv*num(i.aliquotaIva)/100);
-  const ritenuta = forf?0:r2(provv*num(i.ritenutaBase)/100*num(i.ritenutaAliquota)/100);
-  let baseEnasarco = provv;
+  const iva = t.ivaSi?r2(provv*num(i.aliquotaIva)/100):0;
+  const ritenuta = t.ritSi?r2(provv*num(i.ritenutaBase)/100*num(i.ritenutaAliquota)/100):0;
+  let baseEnasarco = t.enaSi?provv:0;
   const mass = num(i.enasarcoMassimale);
-  if(mass>0){ const usato=enasarcoGiaUsato(mid, anno(data), escludiId); baseEnasarco=Math.max(0,Math.min(provv, mass-usato)); }
+  if(t.enaSi && mass>0){ const usato=enasarcoGiaUsato(mid, anno(data), escludiId); baseEnasarco=Math.max(0,Math.min(provv, mass-usato)); }
   baseEnasarco = r2(baseEnasarco);
   const enasarco = r2(baseEnasarco*num(i.enasarcoAgente)/100);
-  const bollo = (forf && provv>77.47)?2:0;
+  const bollo = (!t.ivaSi && provv>77.47)?2:0;
   const bolloAddebitato = bollo && i.bolloAddebita ? 2 : 0;
   const totale = r2(provv+iva+bolloAddebitato);
   const netto = r2(totale-ritenuta-enasarco);
-  return {provv, iva, ritenuta, baseEnasarco, enasarco, bollo, bolloAddebitato, totale, netto, forfettario:forf};
+  return {provv, iva, ritenuta, baseEnasarco, enasarco, bollo, bolloAddebitato, totale, netto,
+    forfettario:!t.ivaSi, ivaSi:t.ivaSi, natura:t.natura, regime:t.regime, ritSi:t.ritSi, enaSi:t.enaSi};
+}
+// Testi di legge da riportare in fattura (salvati con la fattura)
+function dicitureFattura(c, i, m){
+  const t = trattamento(i,m), out=[];
+  const fill = s=>s.replace('{aliquota}',pc(i.ritenutaAliquota).replace('%','')).replace('{base}',pc(i.ritenutaBase).replace('%','')).replace('{enasarco}',pc(i.enasarcoAgente).replace('%',''));
+  if(t.testoIva) out.push(fill(t.testoIva));
+  if(t.testoRit) out.push(fill(t.testoRit));
+  if(c.enasarco) out.push(fill(dicitura('enasarco',i)));
+  if(c.bollo) out.push(fill(dicitura('bollo',i)));
+  return out;
 }
 // FIRR stimato su provvigioni annue per mandante (scaglioni Accordo Economico Collettivo)
 function firr(provvAnnue, tipo){
@@ -229,11 +319,12 @@ function firr(provvAnnue, tipo){
 }
 
 /* ---------- navigazione ---------- */
-const PAGINE = {home, provvigioni, fatture, mandanti, clienti, riepiloghi, altro, impostazioni, aiuto};
+const PAGINE = {home, provvigioni, fatture, mandanti, clienti, riepiloghi, altro, impostazioni, aiuto, aspetto, diciture};
 function vai(){
+  chiudiModal();
   const p = (location.hash.slice(1)||'home').split('/')[0];
   const f = PAGINE[p]||home;
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===p || (p==='impostazioni'||p==='aiuto') && a.dataset.p==='altro'));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===p || ['impostazioni','aiuto','aspetto','diciture'].includes(p) && a.dataset.p==='altro'));
   $('#main').innerHTML = f() + `<footer class="copy">Fatture Agenti v${VERSIONE} · © 2026 Vincenzo Muià · I dati restano su questo dispositivo</footer>`;
   $('#hdrInfo').textContent = nomeAgente();
   window.scrollTo(0,0);
@@ -276,35 +367,73 @@ function home(){
 function mandanti(){
   const righe = S.mandanti.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>{
     const daF = S.provvigioni.filter(p=>p.mandanteId===m.id && !p.fatturaId).reduce((s,p)=>s+num(p.provvigione),0);
-    return `<tr class="click" onclick="formMandante('${m.id}')"><td><b>${esc(m.nome)}</b><div class="muted">${esc(m.comune||'')}</div></td><td class="nascondi-m">${esc(m.piva||'')}</td><td class="n">${m.percentuale?pc(m.percentuale):''}</td><td class="n">${eur(daF)}</td></tr>`;}).join('');
+    return `<tr class="click" onclick="formMandante('${m.id}')"><td><b>${esc(m.nome)}</b><div class="muted">${esc(m.comune||'')}</div></td><td class="nascondi-m">${esc(m.piva||'')}</td><td class="muted">${(m.accordi||[]).map(a=>esc(a.nome)+(a.percentuale!=null?' '+pc(a.percentuale):'')).join('<br>')}${m.iva&&m.iva!=='normale'?'<br><span class="tag gr">Senza IVA</span>':''}</td><td class="n">${eur(daF)}</td></tr>`;}).join('');
   return `<h2>Case mandanti</h2>
   <div class="btns"><button class="btn" onclick="formMandante()">＋ Nuova mandante</button></div>
-  <div class="card tab">${righe?`<table><tr><th>Mandante</th><th class="nascondi-m">P.IVA</th><th class="n">% base</th><th class="n">Da fatturare</th></tr>${righe}</table>`:'<div class="vuoto">Nessuna mandante. Aggiungi la prima.</div>'}</div>`;
+  <div class="card tab">${righe?`<table><tr><th>Mandante</th><th class="nascondi-m">P.IVA</th><th>Accordi</th><th class="n">Da fatturare</th></tr>${righe}</table>`:'<div class="vuoto">Nessuna mandante. Aggiungi la prima.</div>'}</div>`;
 }
+let accTmp=[];
 function formMandante(mid){
   const m = mand(mid)||{};
+  accTmp = structuredClone(m.accordi||[]);
+  const iv=m.iva||'normale';
   apriModal(`<h2>${mid?'Modifica':'Nuova'} mandante</h2>
   <div class="griglia">
     <div><label>Ragione sociale *</label><input name="nome" value="${esc(m.nome)}"></div>
-    <div><label>Partita IVA</label><input name="piva" value="${esc(m.piva)}" inputmode="numeric"></div>
+    <div><label>Partita IVA</label><input name="piva" value="${esc(m.piva)}"></div>
     <div><label>Codice fiscale (se diverso)</label><input name="cf" value="${esc(m.cf)}"></div>
     <div><label>Indirizzo</label><input name="indirizzo" value="${esc(m.indirizzo)}"></div>
-    <div><label>CAP</label><input name="cap" value="${esc(m.cap)}" inputmode="numeric"></div>
+    <div><label>CAP</label><input name="cap" value="${esc(m.cap)}"></div>
     <div><label>Comune</label><input name="comune" value="${esc(m.comune)}"></div>
     <div><label>Provincia (sigla)</label><input name="provincia" value="${esc(m.provincia)}" maxlength="2"></div>
-    <div><label>Nazione</label><input name="nazione" value="${esc(m.nazione||'IT')}" maxlength="2"></div>
+    <div><label>Nazione (sigla, es. IT, DE)</label><input name="nazione" value="${esc(m.nazione||'IT')}" maxlength="2"></div>
     <div><label>Codice destinatario SdI</label><input name="codDest" value="${esc(m.codDest)}" maxlength="7"></div>
     <div><label>PEC</label><input name="pec" value="${esc(m.pec)}"></div>
-    <div><label>% provvigione abituale</label><input name="percentuale" value="${m.percentuale??''}" inputmode="decimal"></div>
-    <div><label>Note</label><input name="note" value="${esc(m.note)}"></div>
   </div>
+  <h3>Fiscale</h3>
+  <div class="griglia">
+    <div><label>Trattamento IVA</label><select name="iva" onchange="document.getElementById('ivaAltro').style.display=this.value==='altro'?'':'none'">
+      <option value="normale" ${iv==='normale'?'selected':''}>Normale (IVA applicata)</option>
+      <option value="ue" ${iv==='ue'?'selected':''}>Mandante estera UE – art. 7-ter (reverse charge)</option>
+      <option value="extraue" ${iv==='extraue'?'selected':''}>Mandante extra UE – art. 7-ter</option>
+      <option value="altro" ${iv==='altro'?'selected':''}>Altra esenzione (scrivo io la dicitura)</option></select></div>
+    <div><label>Ritenuta d'acconto</label><select name="ritenuta"><option value="1" ${m.ritenuta!==false?'selected':''}>Applicata (se dovuta)</option><option value="0" ${m.ritenuta===false?'selected':''}>Non applicata</option></select></div>
+    <div><label>Contributo Enasarco</label><select name="enasarco"><option value="1" ${m.enasarco!==false?'selected':''}>Trattenuto</option><option value="0" ${m.enasarco===false?'selected':''}>Non trattenuto</option></select></div>
+  </div>
+  <div id="ivaAltro" style="display:${iv==='altro'?'':'none'}" class="griglia">
+    <div><label>Codice natura (fattura elettronica)</label><select name="natura">${Object.entries(NATURE).map(([k,t])=>`<option value="${k}" ${m.natura===k?'selected':''}>${k} – ${t}</option>`).join('')}</select></div>
+    <div><label>Dicitura in fattura</label><input name="dicituraIva" value="${esc(m.dicituraIva)}" placeholder="es. Operazione esente IVA ai sensi dell'art. ..."></div>
+  </div>
+  <h3>Accordi provvigionali</h3>
+  <p class="muted">Le percentuali concordate con questa mandante (per linea di prodotto, cliente, promozioni…). Le sceglierai quando registri una provvigione; puoi sempre scrivere l'importo a mano.</p>
+  <div id="accordi"></div>
+  <button class="btn sec pic" onclick="leggiAcc();accTmp.push({id:uid(),nome:'',percentuale:null,note:''});disegnaAcc()">＋ Aggiungi accordo</button>
+  <label>Note sul contratto (es. star del credere, quando paga le provvigioni, premi)</label><textarea name="note" rows="2">${esc(m.note)}</textarea>
   <div class="btns"><button class="btn" onclick="salvaMandante('${mid||''}')">Salva</button><button class="btn sec" onclick="chiudiModal()">Annulla</button>
   ${mid?`<button class="btn rosso" onclick="eliminaMandante('${mid}')">Elimina</button>`:''}</div>`);
+  if(!accTmp.length && m.percentuale!=null) accTmp.push({id:uid(),nome:'Percentuale base',percentuale:m.percentuale,note:''});
+  disegnaAcc();
+}
+function disegnaAcc(){
+  $('#accordi').innerHTML = accTmp.length ? `<div class="tab"><table><tr><th>Descrizione accordo</th><th style="width:90px">%</th><th class="nascondi-m">Note</th><th></th></tr>${accTmp.map((a,k)=>`<tr data-k="${k}">
+   <td><input data-c="nome" value="${esc(a.nome)}" placeholder="es. Linea base, Cliente X, Promo"></td>
+   <td><input data-c="percentuale" value="${a.percentuale??''}" inputmode="decimal"></td>
+   <td class="nascondi-m"><input data-c="note" value="${esc(a.note)}"></td>
+   <td><button class="btn rosso pic" onclick="leggiAcc();accTmp.splice(${k},1);disegnaAcc()">✕</button></td></tr>`).join('')}</table></div>` : '<p class="muted">Nessun accordo inserito.</p>';
+}
+function leggiAcc(){
+  document.querySelectorAll('#accordi tr[data-k]').forEach(tr=>{ const a=accTmp[tr.dataset.k];
+    a.nome=tr.querySelector('[data-c=nome]').value.trim(); const pv=tr.querySelector('[data-c=percentuale]').value.trim(); a.percentuale=pv===''?null:num(pv); a.note=tr.querySelector('[data-c=note]').value.trim(); });
 }
 function salvaMandante(mid){
-  const d={nome:val('nome'),piva:val('piva'),cf:val('cf'),indirizzo:val('indirizzo'),cap:val('cap'),comune:val('comune'),provincia:val('provincia').toUpperCase(),nazione:(val('nazione')||'IT').toUpperCase(),codDest:val('codDest').toUpperCase(),pec:val('pec'),percentuale:val('percentuale')===''?null:num(val('percentuale')),note:val('note')};
+  leggiAcc();
+  const acc=accTmp.filter(a=>a.nome||a.percentuale!=null).map(a=>({...a,nome:a.nome||('Accordo '+pc(a.percentuale))}));
+  const d={nome:val('nome'),piva:val('piva').replace(/\s/g,''),cf:val('cf').toUpperCase(),indirizzo:val('indirizzo'),cap:val('cap'),comune:val('comune'),provincia:val('provincia').toUpperCase(),nazione:(val('nazione')||'IT').toUpperCase(),codDest:val('codDest').toUpperCase(),pec:val('pec'),
+    iva:val('iva'),ritenuta:val('ritenuta')==='1',enasarco:val('enasarco')==='1',natura:val('natura'),dicituraIva:val('dicituraIva'),
+    accordi:acc,percentuale:acc.length?acc[0].percentuale:null,note:val('note')};
   if(!d.nome) return alert('Inserisci la ragione sociale.');
-  if(mid) Object.assign(mand(mid),d); else S.mandanti.push({id:id(),...d});
+  if(d.iva==='altro' && !d.dicituraIva) return alert('Scrivi la dicitura dell\'esenzione IVA.');
+  if(mid) Object.assign(mand(mid),d); else S.mandanti.push({id:uid(),...d});
   chiudiModal(); ridisegna();
 }
 function eliminaMandante(mid){
@@ -334,7 +463,7 @@ function formCliente(cid){
 function salvaCliente(cid){
   const d={nome:val('nome'),mandanteId:val('mandanteId')||null,comune:val('comune'),telefono:val('telefono'),note:val('note')};
   if(!d.nome) return alert('Inserisci il nome.');
-  if(cid) Object.assign(cli(cid),d); else S.clienti.push({id:id(),...d});
+  if(cid) Object.assign(cli(cid),d); else S.clienti.push({id:uid(),...d});
   chiudiModal(); ridisegna();
 }
 function eliminaCliente(cid){
@@ -355,7 +484,7 @@ function provvigioni(){
   const righe=l.map(p=>{
     const f=S.fatture.find(x=>x.id===p.fatturaId);
     const diff = p.estrattoConto!=null && r2(p.estrattoConto)!==r2(p.provvigione);
-    return `<tr class="click" onclick="formProvv('${p.id}')"><td>${dataIt(p.data)}</td><td><b>${esc(mand(p.mandanteId)?.nome||'?')}</b><div class="muted">${esc(cli(p.clienteId)?.nome||'')} ${esc(p.riferimento||'')}</div></td>
+    return `<tr class="click" onclick="formProvv('${p.id}')"><td>${dataIt(p.data)}</td><td><b>${esc(mand(p.mandanteId)?.nome||'?')}</b><div class="muted">${esc(cli(p.clienteId)?.nome||'')} ${esc(p.riferimento||'')}${accordoNome(p)?' · '+esc(accordoNome(p)):''}</div></td>
     <td class="n nascondi-m">${p.venduto?eur(p.venduto):''}</td><td class="n">${eur(p.provvigione)}</td>
     <td class="n nascondi-m ${diff?'diff':''}">${p.estrattoConto!=null?eur(p.estrattoConto):'<span class="muted">—</span>'}</td>
     <td>${f?`<span class="tag ok">Fatt. ${esc(f.numero)}</span>`:'<span class="tag att">Da fatturare</span>'}${diff?' <span class="tag no">Differenza</span>':''}</td></tr>`;}).join('');
@@ -372,37 +501,68 @@ function provvigioni(){
   <tr class="tot"><td colspan="2">Totale (${l.length})</td><td class="nascondi-m"></td><td class="n">${eur(tot)}</td><td class="n nascondi-m">${eur(totEc)}</td><td></td></tr></table>`:'<div class="vuoto">Nessuna provvigione con questi filtri.</div>'}</div>
   <p class="muted"><b>Estratto conto</b>: scrivi l'importo che la mandante ti riconosce nel suo estratto conto. Se è diverso da quello che ti aspettavi, la riga viene segnalata in rosso.</p>`;
 }
+function accordoNome(p){ const m=mand(p.mandanteId); const a=m&&(m.accordi||[]).find(x=>x.id===p.accordoId); return p.modo==='manuale'?'Importo a mano':(a?a.nome+(a.percentuale!=null?' '+pc(a.percentuale):''):''); }
+function opzAccordi(mid, sel){
+  const m=mand(mid), acc=(m&&m.accordi)||[];
+  return acc.map(a=>`<option value="${a.id}" ${sel===a.id?'selected':''}>${esc(a.nome)}${a.percentuale!=null?' – '+pc(a.percentuale):''}</option>`).join('')
+    + `<option value="libera" ${sel==='libera'?'selected':''}>Percentuale libera</option><option value="manuale" ${sel==='manuale'?'selected':''}>Importo a mano (senza calcolo)</option>`;
+}
 function formProvv(pid){
   const p=S.provvigioni.find(x=>x.id===pid)||{data:oggi(),mandanteId:filtroP.mandante||(S.mandanti.length===1?S.mandanti[0].id:'')};
-  const bloccata=!!p.fatturaId;
+  const bloccata=!!p.fatturaId, dis=bloccata?'disabled':'';
+  const selAcc = p.modo==='manuale'?'manuale':(p.accordoId||(pid?'libera':''));
   apriModal(`<h2>${pid?'Provvigione':'Nuova provvigione'}</h2>
   ${bloccata?'<div class="info">Questa provvigione è già in una fattura: puoi cambiare solo l\'estratto conto e le note.</div>':''}
   <div class="griglia">
-  <div><label>Data *</label><input type="date" name="data" value="${p.data}" ${bloccata?'disabled':''}></div>
-  <div><label>Mandante *</label><select name="mandanteId" onchange="aggPerc()" ${bloccata?'disabled':''}>${opzMandanti(p.mandanteId)}</select></div>
-  <div><label>Cliente</label><select name="clienteId" ${bloccata?'disabled':''}>${opzClienti(p.clienteId)}</select></div>
-  <div><label>Riferimento (n. ordine/fattura cliente)</label><input name="riferimento" value="${esc(p.riferimento)}" ${bloccata?'disabled':''}></div>
-  <div><label>Importo venduto €</label><input name="venduto" value="${p.venduto??''}" inputmode="decimal" oninput="calcProvv()" ${bloccata?'disabled':''}></div>
-  <div><label>% provvigione</label><input name="percentuale" value="${p.percentuale??''}" inputmode="decimal" oninput="calcProvv()" ${bloccata?'disabled':''}></div>
-  <div><label>Provvigione € *</label><input name="provvigione" value="${p.provvigione??''}" inputmode="decimal" ${bloccata?'disabled':''}></div>
+  <div><label>Data *</label><input type="date" name="data" value="${p.data}" ${dis}></div>
+  <div><label>Mandante *</label><select name="mandanteId" onchange="cambioMandP()" ${dis}>${opzMandanti(p.mandanteId)}</select></div>
+  <div><label>Cliente</label><select name="clienteId" ${dis}>${opzClienti(p.clienteId,p.mandanteId)}</select></div>
+  <div><label>Riferimento (n. ordine/fattura cliente)</label><input name="riferimento" value="${esc(p.riferimento)}" ${dis}></div>
+  <div><label>Come si calcola</label><select name="accordo" onchange="cambioAcc()" ${dis}>${opzAccordi(p.mandanteId,selAcc)}</select></div>
+  </div>
+  <div class="griglia" id="zonaCalc">
+  <div><label>Importo venduto €</label><input name="venduto" value="${p.venduto??''}" inputmode="decimal" oninput="calcProvv()" ${dis}></div>
+  <div><label>% provvigione</label><input name="percentuale" value="${p.percentuale??''}" inputmode="decimal" oninput="calcProvv()" ${dis}></div>
+  </div>
+  <div class="griglia">
+  <div><label>Provvigione € *</label><input name="provvigione" value="${p.provvigione??''}" inputmode="decimal" ${dis}></div>
   <div><label>Importo su estratto conto mandante €</label><input name="estrattoConto" value="${p.estrattoConto??''}" inputmode="decimal" placeholder="da compilare quando arriva"></div>
   </div>
+  <p class="muted" id="notaAcc"></p>
   <label>Note</label><input name="note" value="${esc(p.note)}">
   <div class="btns"><button class="btn" onclick="salvaProvv('${pid||''}')">Salva</button><button class="btn sec" onclick="chiudiModal()">Annulla</button>
   ${pid&&!bloccata?`<button class="btn rosso" onclick="eliminaProvv('${pid}')">Elimina</button>`:''}</div>`);
-  if(!pid) aggPerc();
+  if(!pid) cambioAcc(); else mostraZona();
 }
-function aggPerc(){ const m=mand(val('mandanteId')); const e=document.querySelector('#modal [name=percentuale]'); if(m&&m.percentuale!=null&&!e.value){ e.value=String(m.percentuale).replace('.',','); calcProvv(); }
-  const sc=document.querySelector('#modal [name=clienteId]'); if(sc){ const v=sc.value; sc.innerHTML=opzClienti(v,val('mandanteId')); } }
-function calcProvv(){ const v=num(val('venduto')),p=num(val('percentuale')); if(v&&p) document.querySelector('#modal [name=provvigione]').value=r2(v*p/100).toFixed(2).replace('.',','); }
+function cambioMandP(){
+  const mid=val('mandanteId');
+  document.querySelector('#modal [name=accordo]').innerHTML=opzAccordi(mid,'');
+  const sc=document.querySelector('#modal [name=clienteId]'); sc.innerHTML=opzClienti(sc.value,mid);
+  cambioAcc();
+}
+function mostraZona(){
+  const v=val('accordo'); $('#zonaCalc').style.display = v==='manuale'?'none':'';
+  const m=mand(val('mandanteId')), a=m&&(m.accordi||[]).find(x=>x.id===v);
+  $('#notaAcc').textContent = v==='manuale' ? 'Scrivi direttamente l\'importo della provvigione (es. quello dell\'estratto conto, premi, provvigioni a scaglioni).' : (a&&a.note?'Nota accordo: '+a.note:'');
+}
+function cambioAcc(){
+  const v=val('accordo'), m=mand(val('mandanteId')), a=m&&(m.accordi||[]).find(x=>x.id===v);
+  if(a&&a.percentuale!=null){ document.querySelector('#modal [name=percentuale]').value=String(a.percentuale).replace('.',','); calcProvv(); }
+  mostraZona();
+}
+function calcProvv(){ if(val('accordo')==='manuale') return; const v=num(val('venduto')),p=num(val('percentuale')); if(v&&p) document.querySelector('#modal [name=provvigione]').value=r2(v*p/100).toFixed(2).replace('.',','); }
 function salvaProvv(pid){
   const ec=val('estrattoConto');
   const p=S.provvigioni.find(x=>x.id===pid);
   if(p&&p.fatturaId){ p.estrattoConto=ec===''?null:num(ec); p.note=val('note'); chiudiModal(); return ridisegna(); }
-  const d={data:val('data'),mandanteId:val('mandanteId'),clienteId:val('clienteId')||null,riferimento:val('riferimento'),venduto:val('venduto')===''?null:num(val('venduto')),percentuale:val('percentuale')===''?null:num(val('percentuale')),provvigione:r2(num(val('provvigione'))),estrattoConto:ec===''?null:num(ec),note:val('note')};
+  const acc=val('accordo'), man=acc==='manuale';
+  const d={data:val('data'),mandanteId:val('mandanteId'),clienteId:val('clienteId')||null,riferimento:val('riferimento'),
+    modo:man?'manuale':'calcolo',accordoId:(man||acc==='libera')?null:acc,
+    venduto:man||val('venduto')===''?null:num(val('venduto')),percentuale:man||val('percentuale')===''?null:num(val('percentuale')),
+    provvigione:r2(num(val('provvigione'))),estrattoConto:ec===''?null:num(ec),note:val('note')};
   if(!d.data||!d.mandanteId) return alert('Data e mandante sono obbligatori.');
   if(!d.provvigione) return alert('Inserisci l\'importo della provvigione.');
-  if(p) Object.assign(p,d); else S.provvigioni.push({id:id(),fatturaId:null,...d});
+  if(p) Object.assign(p,d); else S.provvigioni.push({id:uid(),fatturaId:null,...d});
   chiudiModal(); ridisegna();
 }
 function eliminaProvv(pid){ if(!confirm('Eliminare questa provvigione?'))return; S.provvigioni=S.provvigioni.filter(p=>p.id!==pid); chiudiModal(); ridisegna(); }
@@ -426,11 +586,11 @@ function eseguiCsv(){
       const c=riga.split(riga.includes(';')?';':',').map(x=>x.replace(/^"|"$/g,'').trim());
       let d=c[0]; if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(d)){const [g,m,a]=d.split('/'); d=`${a}-${m.padStart(2,'0')}-${g.padStart(2,'0')}`;}
       if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; // intestazione o riga non valida
-      let cid=null; if(c[1]){ let cl=S.clienti.find(x=>x.nome.toLowerCase()===c[1].toLowerCase()); if(!cl){cl={id:id(),nome:c[1],mandanteId:mid}; S.clienti.push(cl);} cid=cl.id; }
+      let cid=null; if(c[1]){ let cl=S.clienti.find(x=>x.nome.toLowerCase()===c[1].toLowerCase()); if(!cl){cl={id:uid(),nome:c[1],mandanteId:mid}; S.clienti.push(cl);} cid=cl.id; }
       const venduto=c[3]?num(c[3]):null, perc=c[4]?num(c[4]):null;
       let provv=c[5]?num(c[5]):(venduto&&perc?r2(venduto*perc/100):0);
       if(!provv) return;
-      S.provvigioni.push({id:id(),fatturaId:null,data:d,mandanteId:mid,clienteId:cid,riferimento:c[2]||'',venduto,percentuale:perc,provvigione:r2(provv),estrattoConto:r2(provv),note:'Importata da CSV'});
+      S.provvigioni.push({id:uid(),fatturaId:null,data:d,mandanteId:mid,clienteId:cid,riferimento:c[2]||'',venduto,percentuale:perc,provvigione:r2(provv),estrattoConto:r2(provv),note:'Importata da CSV'});
       n++;
     });
     chiudiModal(); ridisegna(); alert(`Importate ${n} provvigioni.`);
@@ -495,20 +655,23 @@ function righeFattura(){
   const ei=num(val('extraImp')); if(ei) righe.push({tipo:'extra',descrizione:val('extraDesc')||'Altro compenso',importo:r2(ei)});
   return {righe, ids:sel.map(p=>p.id)};
 }
+const ivaSi = c=> c.ivaSi!==undefined ? c.ivaSi : !c.forfettario;
+const naturaDi = c=> c.natura || (ivaSi(c)?'':'N2.2');
+function boxDiciture(l){ return l&&l.length?`<div class="info" style="margin-top:10px"><b>Diciture in fattura</b><br>${l.map(esc).join('<br>')}</div>`:''; }
 function boxCalcolo(c,i=S.impostazioni){
   return `<table style="max-width:420px;margin-left:auto">
   <tr><td>Imponibile provvigioni</td><td class="n">${eur(c.provv)}</td></tr>
-  ${c.forfettario?'<tr><td>IVA (regime forfettario)</td><td class="n">non dovuta</td></tr>':`<tr><td>IVA ${pc(i.aliquotaIva)}</td><td class="n">${eur(c.iva)}</td></tr>`}
+  ${!ivaSi(c)?`<tr><td>IVA non applicata (${esc(naturaDi(c))})</td><td class="n">—</td></tr>`:`<tr><td>IVA ${pc(i.aliquotaIva)}</td><td class="n">${eur(c.iva)}</td></tr>`}
   ${c.bolloAddebitato?`<tr><td>Rimborso imposta di bollo</td><td class="n">${eur(c.bolloAddebitato)}</td></tr>`:''}
   <tr><td><b>Totale fattura</b></td><td class="n"><b>${eur(c.totale)}</b></td></tr>
   ${c.ritenuta?`<tr><td>Ritenuta d'acconto ${pc(i.ritenutaAliquota)} sul ${pc(i.ritenutaBase)}</td><td class="n">− ${eur(c.ritenuta)}</td></tr>`:''}
-  <tr><td>Contributo Enasarco a tuo carico ${pc(i.enasarcoAgente)}${c.baseEnasarco<c.provv?` (su ${eur(c.baseEnasarco)}, massimale)`:''}</td><td class="n">− ${eur(c.enasarco)}</td></tr>
+  ${c.enaSi===false?'':`<tr><td>Contributo Enasarco a tuo carico ${pc(i.enasarcoAgente)}${c.baseEnasarco<c.provv?` (su ${eur(c.baseEnasarco)}, massimale)`:''}</td><td class="n">− ${eur(c.enasarco)}</td></tr>`}
   <tr class="tot"><td>Netto a pagare</td><td class="n">${eur(c.netto)}</td></tr></table>`;
 }
 function aggCalc(){
   const {righe}=righeFattura();
   const c=calcola(righe,S.impostazioni,val('mandanteId'),val('data')||oggi());
-  $('#fattCalc').innerHTML = righe.length?`<h3>Calcolo</h3>${boxCalcolo(c)}`:'';
+  $('#fattCalc').innerHTML = righe.length?`<h3>Calcolo</h3>${boxCalcolo(c)}${boxDiciture(dicitureFattura(c,S.impostazioni,mand(val('mandanteId'))))}`:'';
 }
 function salvaFattura(){
   const mid=val('mandanteId'),data=val('data'),prog=parseInt(val('progressivo'),10);
@@ -520,7 +683,8 @@ function salvaFattura(){
   const c=calcola(righe,imp,mid,data);
   const m=structuredClone(mand(mid));
   const sc=new Date(data); sc.setDate(sc.getDate()+num(imp.giorniPagamento));
-  const f={id:id(),progressivo:prog,numero:`${prog}/${anno(data)}`,data,mandanteId:mid,mandante:m,agente:imp,righe,calc:c,provvigioniIds:ids,note:val('note'),scadenza:sc.toISOString().slice(0,10),pagata:false,dataPagamento:null,annullata:false,creata:new Date().toISOString()};
+  const dettaglio=ids.map(pid=>{const p=S.provvigioni.find(x=>x.id===pid); return {data:p.data,cliente:cli(p.clienteId)?.nome||'',riferimento:p.riferimento||'',accordo:accordoNome(p),venduto:p.venduto,percentuale:p.percentuale,provvigione:p.provvigione};});
+  const f={id:uid(),progressivo:prog,numero:`${prog}/${anno(data)}`,data,mandanteId:mid,mandante:m,agente:imp,righe,calc:c,diciture:dicitureFattura(c,imp,m),dettaglio,provvigioniIds:ids,note:val('note'),scadenza:sc.toISOString().slice(0,10),pagata:false,dataPagamento:null,annullata:false,creata:new Date().toISOString()};
   S.fatture.push(f);
   ids.forEach(pid=>{S.provvigioni.find(p=>p.id===pid).fatturaId=f.id;});
   chiudiModal(); salva(); location.hash='#fatture'; vai(); vediFattura(f.id);
@@ -530,8 +694,9 @@ function vediFattura(fid){
   apriModal(`<h2>Fattura ${esc(f.numero)}</h2><p class="muted">${dataIt(f.data)} · ${esc(f.mandante.nome)} · scadenza ${dataIt(f.scadenza)}</p>
   ${f.annullata?'<div class="avviso">Fattura annullata. Per stornarla verso la mandante serve una nota di credito (prossima versione).</div>':''}
   <div class="tab"><table><tr><th>Descrizione</th><th class="n">Importo</th></tr>${f.righe.map(r=>`<tr><td>${esc(r.descrizione)}</td><td class="n">${eur(r.importo)}</td></tr>`).join('')}</table></div>
-  ${boxCalcolo(f.calc,f.agente)}
+  ${boxCalcolo(f.calc,f.agente)}${boxDiciture(dicitureDi(f))}
   <div class="btns">
+    <button class="btn" onclick="anteprimaFattura('${fid}')">👁️ Anteprima</button>
     <button class="btn" onclick="stampaFattura('${fid}')">🖨️ Stampa / PDF</button>
     <button class="btn sec" onclick="scaricaXml('${fid}')">⬇️ File XML fattura elettronica</button>
     ${f.annullata?'':f.pagata?`<button class="btn sec" onclick="segnaPagata('${fid}',false)">Segna come non pagata</button>`:`<button class="btn sec" onclick="segnaPagata('${fid}',true)">✔ Segna come pagata</button>`}
@@ -556,34 +721,68 @@ function annullaFattura(fid){
   if(ultima) S.fatture=S.fatture.filter(x=>x.id!==fid); else f.annullata=true;
   chiudiModal(); ridisegna();
 }
-function stampaFattura(fid){
-  const f=S.fatture.find(x=>x.id===fid), a=f.agente, m=f.mandante, c=f.calc;
+function dicitureDi(f){ return f.diciture || dicitureFattura(f.calc, f.agente, f.mandante); }
+function dettaglioDi(f){
+  if(f.dettaglio) return f.dettaglio;
+  return (f.provvigioniIds||[]).map(pid=>S.provvigioni.find(p=>p.id===pid)).filter(Boolean)
+    .map(p=>({data:p.data,cliente:cli(p.clienteId)?.nome||'',riferimento:p.riferimento||'',venduto:p.venduto,percentuale:p.percentuale,provvigione:p.provvigione}));
+}
+// Pagina della fattura (stampa e anteprima). P = opzioni di aspetto.
+function htmlFattura(f, P){
+  P = Object.assign({}, DEFAULT.impostazioni.pdf, P||{});
+  const a=f.agente, m=f.mandante, c=f.calc, col=P.colore||'#1f4e79';
   const nA=a.denominazione||[a.nome,a.cognome].filter(Boolean).join(' ');
-  $('#stampa').innerHTML=`
-  <div class="intest"><div><h1>${esc(nA)}</h1>${esc(a.indirizzo)}<br>${esc(a.cap)} ${esc(a.comune)} ${a.provincia?'('+esc(a.provincia)+')':''}<br>P.IVA ${esc(a.piva)} – C.F. ${esc(a.cf)}${a.pec?'<br>PEC '+esc(a.pec):''}${a.email?'<br>'+esc(a.email):''}${a.telefono?'<br>Tel. '+esc(a.telefono):''}</div>
-  <div><b>Spett.le</b><br><b>${esc(m.nome)}</b><br>${esc(m.indirizzo)}<br>${esc(m.cap)} ${esc(m.comune)} ${m.provincia?'('+esc(m.provincia)+')':''}<br>P.IVA ${esc(m.piva)}${m.cf&&m.cf!==m.piva?'<br>C.F. '+esc(m.cf):''}</div></div>
-  <h1>Fattura n. ${esc(f.numero)} del ${dataIt(f.data)}</h1><p>Agente di commercio ${esc(a.tipoAgente)} – copia di cortesia, l'originale è la fattura elettronica.</p>
-  <table><tr><th>Descrizione</th><th style="text-align:right">Importo</th></tr>${f.righe.map(r=>`<tr><td>${esc(r.descrizione)}</td><td style="text-align:right">${eur(r.importo)}</td></tr>`).join('')}</table>
+  const R=v=>`<td class="n">${v}</td>`;
+  const logo = P.logo?`<img src="${P.logo}" alt="" style="max-height:${num(P.logoAltezza)||60}px;max-width:260px">`:'';
+  const agente = `<div class="ag"><div class="nome">${esc(nA)}</div>${esc(a.indirizzo)}<br>${esc(a.cap)} ${esc(a.comune)} ${a.provincia?'('+esc(a.provincia)+')':''}<br>P.IVA ${esc(a.piva)} – C.F. ${esc(a.cf)}
+    ${P.contatti?`${a.pec?'<br>PEC '+esc(a.pec):''}${a.email?'<br>'+esc(a.email):''}${a.telefono?'<br>Tel. '+esc(a.telefono):''}`:''}</div>`;
+  const dest = `<div class="dest"><div class="et">Spett.le</div><div class="nome">${esc(m.nome)}</div>${esc(m.indirizzo)}<br>${esc(m.cap)} ${esc(m.comune)} ${m.provincia?'('+esc(m.provincia)+')':''}${m.nazione&&m.nazione!=='IT'?' – '+esc(m.nazione):''}<br>P.IVA ${esc(m.piva)}${m.cf&&m.cf!==m.piva?'<br>C.F. '+esc(m.cf):''}</div>`;
+  const testa = P.modello==='moderno'
+    ? `<div class="banda" style="background:${col}">${P.logoPos!=='destra'?logo:''}<div class="bt"><div class="tit">FATTURA</div><div>n. ${esc(f.numero)} del ${dataIt(f.data)}</div></div>${P.logoPos==='destra'?logo:''}</div><div class="due">${agente}${dest}</div>`
+    : `<div class="logo-${esc(P.logoPos)}">${logo}</div><div class="due">${agente}${dest}</div><div class="tit" style="color:${P.modello==='essenziale'?'#000':col}">Fattura n. ${esc(f.numero)} del ${dataIt(f.data)}</div>`;
+  const det = dettaglioDi(f);
+  const tabDet = P.dettaglio && det.length ? `<div class="sez" style="color:${P.modello==='essenziale'?'#000':col}">Dettaglio provvigioni</div>
+    <table class="det"><tr><th>Data</th><th>Cliente</th><th>Rif.</th><th class="n">Venduto</th><th class="n">%</th><th class="n">Provvigione</th></tr>
+    ${det.map(d=>`<tr><td>${dataIt(d.data)}</td><td>${esc(d.cliente)}${d.accordo?'<br><small>'+esc(d.accordo)+'</small>':''}</td><td>${esc(d.riferimento)}</td>${R(d.venduto?eur(d.venduto):'')}${R(d.percentuale!=null&&d.percentuale!==''?pc(d.percentuale):'')}${R(eur(d.provvigione))}</tr>`).join('')}</table>`:'';
+  const nat = naturaDi(c);
+  return `<div class="foglio mod-${esc(P.modello)}" style="--col:${col};font-size:${num(P.carattere)||11}pt">
+  ${testa}
+  ${P.cortesia?'<div class="cort">Copia di cortesia – l\'originale è la fattura elettronica trasmessa tramite SdI.</div>':''}
+  <table class="righe"><tr><th>Descrizione</th><th class="n">Importo</th></tr>${f.righe.map(r=>`<tr><td>${esc(r.descrizione)}</td>${R(eur(r.importo))}</tr>`).join('')}
+</table>
   <table class="riep">
-   <tr><td>Imponibile</td><td style="text-align:right">${eur(c.provv)}</td></tr>
-   ${c.forfettario?'':`<tr><td>IVA ${pc(a.aliquotaIva)}</td><td style="text-align:right">${eur(c.iva)}</td></tr>`}
-   ${c.bolloAddebitato?`<tr><td>Rimborso bollo</td><td style="text-align:right">${eur(c.bolloAddebitato)}</td></tr>`:''}
-   <tr><td><b>Totale fattura</b></td><td style="text-align:right"><b>${eur(c.totale)}</b></td></tr>
-   ${c.ritenuta?`<tr><td>Ritenuta d'acconto ${pc(a.ritenutaAliquota)} sul ${pc(a.ritenutaBase)} dell'imponibile</td><td style="text-align:right">− ${eur(c.ritenuta)}</td></tr>`:''}
-   <tr><td>Contributo Enasarco ${pc(a.enasarcoAgente)} a carico agente${c.baseEnasarco<c.provv?' su '+eur(c.baseEnasarco):''}</td><td style="text-align:right">− ${eur(c.enasarco)}</td></tr>
-   <tr><td><b>Netto a pagare</b></td><td style="text-align:right"><b>${eur(c.netto)}</b></td></tr>
+   <tr><td>Imponibile</td>${R(eur(c.provv))}</tr>
+   ${ivaSi(c)?`<tr><td>IVA ${pc(a.aliquotaIva)}</td>${R(eur(c.iva))}</tr>`:`<tr><td>IVA (${esc(nat)} – vedi nota)</td>${R('—')}</tr>`}
+   ${c.bolloAddebitato?`<tr><td>Rimborso bollo</td>${R(eur(c.bolloAddebitato))}</tr>`:''}
+   <tr class="forte"><td>Totale fattura</td>${R(eur(c.totale))}</tr>
+   ${c.ritenuta?`<tr><td>Ritenuta d'acconto ${pc(a.ritenutaAliquota)} sul ${pc(a.ritenutaBase)} dell'imponibile</td>${R('− '+eur(c.ritenuta))}</tr>`:''}
+   ${c.enasarco?`<tr><td>Contributo Enasarco ${pc(a.enasarcoAgente)} a carico agente${c.baseEnasarco<c.provv?' su '+eur(c.baseEnasarco):''}</td>${R('− '+eur(c.enasarco))}</tr>`:''}
+   <tr class="netto" style="background:${P.modello==='essenziale'?'transparent':col};color:${P.modello==='essenziale'?'#000':'#fff'}"><td>Netto a pagare</td>${R(eur(c.netto))}</tr>
   </table>
+  ${tabDet}
   <div class="piede">
-   ${c.forfettario?'Operazione effettuata ai sensi dell\'art. 1, commi da 54 a 89, della Legge n. 190/2014 – Regime forfettario. Operazione senza applicazione dell\'IVA e non soggetta a ritenuta d\'acconto ai sensi dell\'art. 1, comma 67, L. 190/2014.<br>':''}
-   ${c.bollo?'Imposta di bollo da 2,00 € assolta in modo virtuale.<br>':''}
-   Pagamento: bonifico entro il ${dataIt(f.scadenza)}${a.iban?` – IBAN ${esc(a.iban)}${a.banca?' ('+esc(a.banca)+')':''}`:''}<br>
-   ${f.note?esc(f.note):''}
-  </div>`;
-  window.print();
+   ${dicitureDi(f).map(t=>`<div>${esc(t)}</div>`).join('')}
+   ${(P.scadenza||P.banca)?`<div class="pag"><b>Pagamento:</b> bonifico${P.scadenza?' entro il '+dataIt(f.scadenza):''}${P.banca&&a.iban?` – IBAN <b>${esc(a.iban)}</b>${a.banca?' ('+esc(a.banca)+')':''}`:''}</div>`:''}
+   ${f.note?`<div>${esc(f.note)}</div>`:''}
+   ${P.piede?`<div class="lib">${esc(P.piede).replace(/\n/g,'<br>')}</div>`:''}
+  </div></div>`;
+}
+function stampaFattura(fid){
+  const f=S.fatture.find(x=>x.id===fid);
+  $('#stampa').innerHTML=htmlFattura(f,S.impostazioni.pdf);
+  const t=document.title; document.title=`Fattura ${f.numero.replace('/','-')} ${f.mandante.nome}`;
+  window.print(); document.title=t;
+}
+function anteprimaFattura(fid){
+  const f=S.fatture.find(x=>x.id===fid);
+  apriModal(`<h2>Anteprima fattura ${esc(f.numero)}</h2><div class="anteprima">${htmlFattura(f,S.impostazioni.pdf)}</div>
+  <div class="btns"><button class="btn" onclick="stampaFattura('${fid}')">🖨️ Stampa / PDF</button><a class="btn sec" href="#aspetto" onclick="chiudiModal()">🎨 Cambia aspetto</a><button class="btn sec" onclick="vediFattura('${fid}')">Indietro</button></div>`);
 }
 
 /* ---------- XML FatturaPA (FPR12) ---------- */
-function x(t,v){ return v===undefined||v===null||v===''?'':`<${t}>${esc(v)}</${t}>`; }
+// L'SdI accetta solo caratteri latini di base (niente €, trattini lunghi, apostrofi curvi)
+const lat1 = v=>String(v??'').replace(/[–—]/g,'-').replace(/€/g,'EUR').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/…/g,'...').replace(/[^\x20-\xFF\n]/g,'').replace(/\n/g,' ');
+function x(t,v){ return v===undefined||v===null||v===''?'':`<${t}>${esc(lat1(v))}</${t}>`; }
 const d2=n=>(Number(n)||0).toFixed(2);
 function anagrafica(o){
   if(o.denominazione) return x('Denominazione',o.denominazione.slice(0,80));
@@ -591,40 +790,55 @@ function anagrafica(o){
   return x('Denominazione',(o.nome||'').slice(0,80));
 }
 function xmlFattura(f){
-  const a=f.agente,m=f.mandante,c=f.calc,forf=c.forfettario;
+  const a=f.agente,m=f.mandante,c=f.calc,nat=naturaDi(c),forf=!ivaSi(c);
+  const estero=(m.nazione||'IT')!=='IT';
+  const RN={'N2.1':'Non soggetta art. 7-ter DPR 633/72','N2.2':(a.regime==='minimi'?'Art. 27 c.1-2 DL 98/2011 - regime di vantaggio':'Art. 1 c.54-89 L.190/2014 - regime forfettario')};
+  const rifNorm=(m.iva==='altro'&&m.dicituraIva?m.dicituraIva:(RN[nat]||NATURE[nat]||'')).slice(0,100);
   const causale = a.tipoAgente==='monomandatario'?'Q':'R';
   let linee='', n=0;
-  f.righe.forEach(r=>{ n++; linee+=`<DettaglioLinee><NumeroLinea>${n}</NumeroLinea>${x('Descrizione',r.descrizione.slice(0,1000))}<PrezzoUnitario>${d2(r.importo)}</PrezzoUnitario><PrezzoTotale>${d2(r.importo)}</PrezzoTotale><AliquotaIVA>${forf?'0.00':d2(a.aliquotaIva)}</AliquotaIVA>${c.ritenuta?'<Ritenuta>SI</Ritenuta>':''}${forf?'<Natura>N2.2</Natura>':''}</DettaglioLinee>`; });
+  f.righe.forEach(r=>{ n++; linee+=`<DettaglioLinee><NumeroLinea>${n}</NumeroLinea>${x('Descrizione',r.descrizione.slice(0,1000))}<PrezzoUnitario>${d2(r.importo)}</PrezzoUnitario><PrezzoTotale>${d2(r.importo)}</PrezzoTotale><AliquotaIVA>${forf?'0.00':d2(a.aliquotaIva)}</AliquotaIVA>${c.ritenuta?'<Ritenuta>SI</Ritenuta>':''}${forf?`<Natura>${nat}</Natura>`:''}</DettaglioLinee>`; });
   if(c.bolloAddebitato){ n++; linee+=`<DettaglioLinee><NumeroLinea>${n}</NumeroLinea><Descrizione>Rimborso imposta di bollo</Descrizione><PrezzoUnitario>2.00</PrezzoUnitario><PrezzoTotale>2.00</PrezzoTotale><AliquotaIVA>0.00</AliquotaIVA><Natura>N1</Natura></DettaglioLinee>`; }
   let riep = forf
-    ? `<DatiRiepilogo><AliquotaIVA>0.00</AliquotaIVA><Natura>N2.2</Natura><ImponibileImporto>${d2(c.provv)}</ImponibileImporto><Imposta>0.00</Imposta><RiferimentoNormativo>Operazione in regime forfettario art.1 c.54-89 L.190/2014</RiferimentoNormativo></DatiRiepilogo>`
+    ? `<DatiRiepilogo><AliquotaIVA>0.00</AliquotaIVA><Natura>${nat}</Natura><ImponibileImporto>${d2(c.provv)}</ImponibileImporto><Imposta>0.00</Imposta>${x('RiferimentoNormativo',rifNorm)}</DatiRiepilogo>`
     : `<DatiRiepilogo><AliquotaIVA>${d2(a.aliquotaIva)}</AliquotaIVA><ImponibileImporto>${d2(c.provv)}</ImponibileImporto><Imposta>${d2(c.iva)}</Imposta><EsigibilitaIVA>I</EsigibilitaIVA></DatiRiepilogo>`;
   if(c.bolloAddebitato) riep+=`<DatiRiepilogo><AliquotaIVA>0.00</AliquotaIVA><Natura>N1</Natura><ImponibileImporto>2.00</ImponibileImporto><Imposta>0.00</Imposta><RiferimentoNormativo>Escluso art.15 DPR 633/72</RiferimentoNormativo></DatiRiepilogo>`;
   let rit='';
   if(c.ritenuta) rit+=`<DatiRitenuta><TipoRitenuta>RT01</TipoRitenuta><ImportoRitenuta>${d2(c.ritenuta)}</ImportoRitenuta><AliquotaRitenuta>${d2(a.ritenutaAliquota)}</AliquotaRitenuta><CausalePagamento>${causale}</CausalePagamento></DatiRitenuta>`;
   if(c.enasarco) rit+=`<DatiRitenuta><TipoRitenuta>RT04</TipoRitenuta><ImportoRitenuta>${d2(c.enasarco)}</ImportoRitenuta><AliquotaRitenuta>${d2(a.enasarcoAgente)}</AliquotaRitenuta><CausalePagamento>${causale}</CausalePagamento></DatiRitenuta>`;
-  const codDest = m.codDest || '0000000';
+  const codDest = estero ? 'XXXXXXX' : (m.codDest || '0000000');
+  const regFisc = a.regime==='forfettario'?'RF19':a.regime==='minimi'?'RF02':'RF01';
   const nazM = m.nazione||'IT';
   return `<?xml version="1.0" encoding="UTF-8"?>
 <p:FatturaElettronica versione="FPR12" xmlns:ds="http://www.w3.org/2000/09/xmldsig#" xmlns:p="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://ivaservizi.agenziaentrate.gov.it/docs/xsd/fatture/v1.2 http://www.fatturapa.gov.it/export/fatturazione/sdi/fatturapa/v1.2/Schema_del_file_xml_FatturaPA_versione_1.2.xsd">
 <FatturaElettronicaHeader>
 <DatiTrasmissione><IdTrasmittente><IdPaese>IT</IdPaese><IdCodice>${esc(a.cf||a.piva)}</IdCodice></IdTrasmittente><ProgressivoInvio>${esc(f.progressivoXml)}</ProgressivoInvio><FormatoTrasmissione>FPR12</FormatoTrasmissione><CodiceDestinatario>${esc(codDest)}</CodiceDestinatario>${codDest==='0000000'&&m.pec?x('PECDestinatario',m.pec):''}</DatiTrasmissione>
-<CedentePrestatore><DatiAnagrafici><IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>${esc(a.piva)}</IdCodice></IdFiscaleIVA>${x('CodiceFiscale',a.cf)}<Anagrafica>${anagrafica(a)}</Anagrafica><RegimeFiscale>${forf?'RF19':'RF01'}</RegimeFiscale></DatiAnagrafici>
+<CedentePrestatore><DatiAnagrafici><IdFiscaleIVA><IdPaese>IT</IdPaese><IdCodice>${esc(a.piva)}</IdCodice></IdFiscaleIVA>${x('CodiceFiscale',a.cf)}<Anagrafica>${anagrafica(a)}</Anagrafica><RegimeFiscale>${regFisc}</RegimeFiscale></DatiAnagrafici>
 <Sede>${x('Indirizzo',a.indirizzo)}${x('CAP',a.cap)}${x('Comune',a.comune)}${x('Provincia',a.provincia)}<Nazione>${esc(a.nazione||'IT')}</Nazione></Sede></CedentePrestatore>
 <CessionarioCommittente><DatiAnagrafici>${m.piva?`<IdFiscaleIVA><IdPaese>${esc(nazM)}</IdPaese><IdCodice>${esc(m.piva)}</IdCodice></IdFiscaleIVA>`:''}${m.cf&&m.cf!==m.piva?x('CodiceFiscale',m.cf):''}<Anagrafica>${x('Denominazione',m.nome.slice(0,80))}</Anagrafica></DatiAnagrafici>
-<Sede>${x('Indirizzo',m.indirizzo)}${x('CAP',m.cap)}${x('Comune',m.comune)}${x('Provincia',m.provincia)}<Nazione>${esc(nazM)}</Nazione></Sede></CessionarioCommittente>
+<Sede>${x('Indirizzo',m.indirizzo)}${x('CAP',estero?'00000':m.cap)}${x('Comune',m.comune)}${estero?'':x('Provincia',m.provincia)}<Nazione>${esc(nazM)}</Nazione></Sede></CessionarioCommittente>
 </FatturaElettronicaHeader>
 <FatturaElettronicaBody>
-<DatiGenerali><DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Divisa>EUR</Divisa><Data>${f.data}</Data><Numero>${esc(f.numero)}</Numero>${rit}${c.bollo?'<DatiBollo><BolloVirtuale>SI</BolloVirtuale><ImportoBollo>2.00</ImportoBollo></DatiBollo>':''}<ImportoTotaleDocumento>${d2(c.totale)}</ImportoTotaleDocumento>${f.note?x('Causale',f.note.slice(0,200)):''}</DatiGeneraliDocumento></DatiGenerali>
+<DatiGenerali><DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Divisa>EUR</Divisa><Data>${f.data}</Data><Numero>${esc(f.numero)}</Numero>${rit}${c.bollo?'<DatiBollo><BolloVirtuale>SI</BolloVirtuale><ImportoBollo>2.00</ImportoBollo></DatiBollo>':''}<ImportoTotaleDocumento>${d2(c.totale)}</ImportoTotaleDocumento>${causali(f)}</DatiGeneraliDocumento></DatiGenerali>
 <DatiBeniServizi>${linee}${riep}</DatiBeniServizi>
 <DatiPagamento><CondizioniPagamento>TP02</CondizioniPagamento><DettaglioPagamento><ModalitaPagamento>MP05</ModalitaPagamento>${x('DataScadenzaPagamento',f.scadenza)}<ImportoPagamento>${d2(c.netto)}</ImportoPagamento>${a.iban?x('IBAN',a.iban.replace(/\s/g,'')):''}</DettaglioPagamento></DatiPagamento>
 </FatturaElettronicaBody>
 </p:FatturaElettronica>`;
 }
+// Causale: diciture + note, a pezzi da 200 caratteri
+function causali(f){
+  const t=lat1([...dicitureDi(f), f.note||''].filter(Boolean).join(' '));
+  let out=''; for(let k=0;k<t.length;k+=200) out+=x('Causale',t.slice(k,k+200));
+  return out;
+}
 function progressivo5(n){ const ch='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let s=''; do{ s=ch[n%36]+s; n=Math.floor(n/36);}while(n>0); return s.padStart(5,'0'); }
 function scaricaXml(fid){
   const f=S.fatture.find(x=>x.id===fid), a=f.agente;
-  if(!a.piva||!a.cf) return alert('Completa prima P.IVA e codice fiscale nei tuoi dati (poi crea di nuovo la fattura, perché la fattura conserva i dati del momento in cui è stata creata).');
+  const manca=[];
+  if(!a.piva) manca.push('tua partita IVA'); if(!a.cf) manca.push('tuo codice fiscale');
+  if(!a.indirizzo||!a.cap||!a.comune) manca.push('tuo indirizzo completo (via, CAP, comune)');
+  if(!f.mandante.piva&&!f.mandante.cf) manca.push('P.IVA o codice fiscale della mandante');
+  if(!f.mandante.indirizzo||!f.mandante.comune||(!f.mandante.cap&&(f.mandante.nazione||'IT')==='IT')) manca.push('indirizzo completo della mandante');
+  if(manca.length) return alert('Per il file XML manca: '+manca.join(', ')+'.\n\nCompleta i dati e crea di nuovo la fattura (la fattura conserva i dati del momento in cui è stata creata).');
   if(!f.progressivoXml){ S.impostazioni.progressivoXml=(S.impostazioni.progressivoXml||0)+1; f.progressivoXml=progressivo5(S.impostazioni.progressivoXml); salva(); }
   scarica(`IT${a.piva}_${f.progressivoXml}.xml`, xmlFattura(f), 'application/xml');
 }
@@ -669,7 +883,7 @@ function esportaCsvAnno(){
 function altro(){
   const ub=S.meta.ultimoBackup;
   return `<h2>Altro</h2>
-  <div class="btns"><a class="btn sec" href="#impostazioni">👤 I miei dati e regole di calcolo</a><a class="btn sec" href="#clienti">👥 Clienti</a><a class="btn sec" href="#aiuto">❓ Aiuto</a></div>
+  <div class="btns"><a class="btn sec" href="#impostazioni">👤 I miei dati e regole di calcolo</a><a class="btn sec" href="#aspetto">🎨 Aspetto della fattura (PDF)</a><a class="btn sec" href="#diciture">📜 Diciture di legge</a><a class="btn sec" href="#clienti">👥 Clienti</a><a class="btn sec" href="#aiuto">❓ Aiuto</a></div>
   <div class="card"><h3 style="margin-top:0">Copia di sicurezza (Google Drive)</h3>
   <p>I dati stanno <b>solo su questo dispositivo</b>. Se cancelli i dati del browser o perdi il telefono, li perdi. Fai spesso una copia e salvala su Google Drive.</p>
   <p class="muted">Ultima copia: ${ub?new Date(ub).toLocaleString('it-IT'):'mai'}</p>
@@ -707,14 +921,15 @@ function caricaDemo(){
   if((S.fatture.length||S.provvigioni.length) && !confirm('Sostituire i dati attuali con dati di esempio?')) return;
   S=structuredClone(DEFAULT);
   Object.assign(S.impostazioni,{nome:'Mario',cognome:'Esempio',piva:'01234567890',cf:'SMPMRA80A01H501U',indirizzo:'Via di Prova 1',cap:'00100',comune:'Roma',provincia:'RM',email:'mario@esempio.it',iban:'IT60X0542811101000000123456',banca:'Banca di Esempio'});
-  const m1={id:id(),nome:'Alfa Forniture Srl',piva:'09876543210',indirizzo:'Via Uno 10',cap:'20100',comune:'Milano',provincia:'MI',nazione:'IT',codDest:'ABC1234',percentuale:8};
-  const m2={id:id(),nome:'Beta Distribuzione Spa',piva:'11223344556',indirizzo:'Corso Due 5',cap:'10100',comune:'Torino',provincia:'TO',nazione:'IT',codDest:'',pec:'amministrazione@pec-beta.example',percentuale:6};
+  const m1={id:uid(),nome:'Alfa Forniture Srl',piva:'09876543210',indirizzo:'Via Uno 10',cap:'20100',comune:'Milano',provincia:'MI',nazione:'IT',codDest:'ABC1234',percentuale:8,
+    accordi:[{id:uid(),nome:'Linea base',percentuale:8,note:''},{id:uid(),nome:'Promozioni',percentuale:5,note:'Ordini con sconto oltre il 20%'}],note:'Provvigioni pagate a 60 giorni dalla fine del trimestre'};
+  const m2={id:uid(),nome:'Beta Distribuzione Spa',piva:'11223344556',indirizzo:'Corso Due 5',cap:'10100',comune:'Torino',provincia:'TO',nazione:'IT',codDest:'',pec:'amministrazione@pec-beta.example',percentuale:6,accordi:[{id:uid(),nome:'Tutti i prodotti',percentuale:6,note:''}]};
   S.mandanti=[m1,m2];
-  const c=['Bar Centrale','Ferramenta Rossi','Market Sole','Hotel Mare'].map((n,k)=>({id:id(),nome:n,mandanteId:k%2?m2.id:m1.id,comune:'Roma'}));
+  const c=['Bar Centrale','Ferramenta Rossi','Market Sole','Hotel Mare'].map((n,k)=>({id:uid(),nome:n,mandanteId:k%2?m2.id:m1.id,comune:'Roma'}));
   S.clienti=c;
   const a=new Date().getFullYear();
   [[`${a}-01-15`,m1,c[0],2500],[`${a}-01-28`,m1,c[2],1800],[`${a}-02-10`,m2,c[1],4200],[`${a}-02-20`,m1,c[0],3100],[`${a}-03-05`,m2,c[3],5600],[`${a}-03-18`,m1,c[2],2200]]
-   .forEach(([d,m,cl,v],k)=>S.provvigioni.push({id:id(),fatturaId:null,data:d,mandanteId:m.id,clienteId:cl.id,riferimento:'Ord. '+(100+k),venduto:v,percentuale:m.percentuale,provvigione:r2(v*m.percentuale/100),estrattoConto:k===3?r2(v*m.percentuale/100)-20:null,note:''}));
+   .forEach(([d,m,cl,v],k)=>S.provvigioni.push({id:uid(),fatturaId:null,data:d,mandanteId:m.id,clienteId:cl.id,riferimento:'Ord. '+(100+k),modo:'calcolo',accordoId:m.accordi[0].id,venduto:v,percentuale:m.percentuale,provvigione:r2(v*m.percentuale/100),estrattoConto:k===3?r2(v*m.percentuale/100)-20:null,note:''}));
   ridisegna(); alert('Dati di esempio caricati. Prova a creare una fattura per "Alfa Forniture Srl".');
 }
 
@@ -730,18 +945,19 @@ function impostazioni(){
    ${inp('email','Email')}${inp('pec','PEC')}${inp('telefono','Telefono')}${inp('iban','IBAN')}${inp('banca','Banca')}
   </div>
   <h3>Regole di calcolo</h3><div class="griglia">
-   <div><label>Regime fiscale</label><select name="regime"><option value="ordinario" ${i.regime==='ordinario'?'selected':''}>Ordinario / semplificato (con IVA)</option><option value="forfettario" ${i.regime==='forfettario'?'selected':''}>Forfettario (senza IVA e ritenuta)</option></select></div>
+   <div><label>Regime fiscale</label><select name="regime"><option value="ordinario" ${i.regime==='ordinario'?'selected':''}>Ordinario / semplificato (con IVA)</option><option value="forfettario" ${i.regime==='forfettario'?'selected':''}>Forfettario (senza IVA e ritenuta)</option><option value="minimi" ${i.regime==='minimi'?'selected':''}>Regime dei minimi / di vantaggio</option></select></div>
+   <div><label>Ritenuta d'acconto (regime ordinario)</label><select name="ritenutaSi"><option value="1" ${i.ritenutaSi!==false?'selected':''}>Sì, la mandante la trattiene</option><option value="0" ${i.ritenutaSi===false?'selected':''}>No (es. agente società di capitali)</option></select></div>
    <div><label>Tipo di agente</label><select name="tipoAgente"><option value="plurimandatario" ${i.tipoAgente==='plurimandatario'?'selected':''}>Plurimandatario</option><option value="monomandatario" ${i.tipoAgente==='monomandatario'?'selected':''}>Monomandatario</option></select></div>
    ${inp('aliquotaIva','Aliquota IVA %','inputmode="decimal"')}
    ${inp('ritenutaAliquota','Ritenuta d\'acconto: aliquota %','inputmode="decimal"')}
    ${inp('ritenutaBase','Ritenuta: su quale % dell\'imponibile (50, o 20 se hai dipendenti)','inputmode="decimal"')}
    ${inp('enasarcoAgente','Enasarco: quota a tuo carico %','inputmode="decimal"')}
    ${inp('enasarcoMassimale','Enasarco: massimale annuo provvigioni per mandante € (0 = non applicare)','inputmode="decimal"')}
-   <div><label>Bollo 2 € (forfettario)</label><select name="bolloAddebita"><option value="1" ${i.bolloAddebita?'selected':''}>Lo addebito alla mandante</option><option value="0" ${!i.bolloAddebita?'selected':''}>Lo pago io</option></select></div>
+   <div><label>Bollo 2 € (fatture senza IVA sopra 77,47 €)</label><select name="bolloAddebita"><option value="1" ${i.bolloAddebita?'selected':''}>Lo addebito alla mandante</option><option value="0" ${!i.bolloAddebita?'selected':''}>Lo pago io</option></select></div>
    ${inp('giorniPagamento','Giorni per il pagamento','inputmode="numeric"')}
    ${inp('noteFattura','Nota fissa in fattura (facoltativa)')}
   </div>
-  <p class="muted">Valori proposti: IVA 22%, ritenuta 23% sul 50%, Enasarco 8,5% a tuo carico (metà del 17%). Il massimale Enasarco cambia ogni anno: controllalo sul sito Enasarco o chiedi al commercialista.</p>
+  <p class="muted">I testi di legge che compaiono in fattura si trovano in <a href="#diciture">Diciture di legge</a>. Valori proposti: IVA 22%, ritenuta 23% sul 50%, Enasarco 8,5% a tuo carico (metà del 17%). Il massimale Enasarco cambia ogni anno: controllalo sul sito Enasarco o chiedi al commercialista.</p>
   <div class="btns"><button class="btn" onclick="salvaImp()">Salva</button></div></div>`;
 }
 function salvaImp(){
@@ -749,9 +965,79 @@ function salvaImp(){
   ['nome','cognome','denominazione','indirizzo','cap','comune','email','pec','telefono','banca','noteFattura','regime','tipoAgente'].forEach(k=>i[k]=q(k));
   i.piva=q('piva').replace(/\s/g,''); i.cf=q('cf').toUpperCase(); i.provincia=q('provincia').toUpperCase(); i.iban=q('iban').toUpperCase().replace(/\s/g,'');
   ['aliquotaIva','ritenutaAliquota','ritenutaBase','enasarcoAgente','enasarcoMassimale','giorniPagamento'].forEach(k=>i[k]=num(q(k)));
-  i.bolloAddebita=q('bolloAddebita')==='1';
+  i.bolloAddebita=q('bolloAddebita')==='1'; i.ritenutaSi=q('ritenutaSi')==='1';
   if(i.piva && !/^\d{11}$/.test(i.piva)) alert('Attenzione: la partita IVA dovrebbe avere 11 cifre.');
   ridisegna(); alert('Dati salvati.');
+}
+
+/* ---------- ASPETTO FATTURA ---------- */
+function fatturaEsempio(){
+  const vera = S.fatture.filter(f=>!f.annullata).sort((a,b)=>b.creata.localeCompare(a.creata))[0];
+  if(vera) return vera;
+  const i=S.impostazioni, m={nome:'Mandante di Esempio Srl',piva:'01234567890',indirizzo:'Via Roma 1',cap:'20100',comune:'Milano',provincia:'MI',nazione:'IT'};
+  const righe=[{tipo:'provv',descrizione:'Provvigioni maturate dal 01/01 al 31/03',importo:1250}];
+  const c=calcola(righe,i,null,oggi(),null,m);
+  return {numero:'1/'+new Date().getFullYear(),data:oggi(),scadenza:oggi(),agente:i,mandante:m,righe,calc:c,diciture:dicitureFattura(c,i,m),
+    dettaglio:[{data:oggi(),cliente:'Cliente Uno',riferimento:'Ord. 101',venduto:10000,percentuale:8,provvigione:800},{data:oggi(),cliente:'Cliente Due',riferimento:'Ord. 102',accordo:'Linea promozionale',venduto:9000,percentuale:5,provvigione:450}],note:''};
+}
+function aspetto(){
+  const P=S.impostazioni.pdf;
+  const sel=(n,opz)=>`<select name="${n}" onchange="aggAspetto()">${opz.map(([v,t])=>`<option value="${v}" ${String(P[n])===String(v)?'selected':''}>${t}</option>`).join('')}</select>`;
+  const chk=(n,t)=>`<label style="display:flex;gap:8px;align-items:center;color:var(--testo);font-size:14px"><input type="checkbox" name="${n}" ${P[n]?'checked':''} onchange="aggAspetto()"> ${t}</label>`;
+  return `<h2>Aspetto della fattura (PDF)</h2>
+  <p class="muted">Le modifiche valgono per tutte le stampe, anche delle fatture già fatte. Gli importi e le diciture di una fattura non cambiano.</p>
+  <div class="card" id="asp"><div class="griglia">
+    <div><label>Modello</label>${sel('modello',[['classico','Classico'],['moderno','Moderno (fascia colorata)'],['essenziale','Essenziale (bianco e nero)']])}</div>
+    <div><label>Colore principale</label><input type="color" name="colore" value="${esc(P.colore)}" oninput="aggAspetto()" style="height:42px;padding:3px"></div>
+    <div><label>Dimensione testo</label>${sel('carattere',[[9,'Piccolo'],[10,'Medio-piccolo'],[11,'Normale'],[12,'Grande']])}</div>
+    <div><label>Posizione logo</label>${sel('logoPos',[['sinistra','A sinistra'],['centro','Al centro'],['destra','A destra']])}</div>
+    <div><label>Altezza logo</label>${sel('logoAltezza',[[40,'Piccolo'],[60,'Medio'],[90,'Grande']])}</div>
+    <div><label>Logo (immagine PNG o JPG)</label><input type="file" accept="image/*" onchange="caricaLogo(this.files[0])"></div>
+  </div>
+  ${P.logo?`<div class="btns"><img src="${P.logo}" style="max-height:50px;border:1px solid var(--linea);padding:4px;border-radius:6px;background:#fff"><button class="btn rosso pic" onclick="S.impostazioni.pdf.logo=null;ridisegna()">Togli logo</button></div>`:''}
+  <h3>Cosa mostrare</h3>
+  ${chk('dettaglio','Tabella con il dettaglio delle provvigioni (cliente, ordine, venduto, %)')}
+  ${chk('banca','Coordinate bancarie (IBAN)')}
+  ${chk('scadenza','Data di scadenza del pagamento')}
+  ${chk('contatti','I miei contatti (PEC, email, telefono)')}
+  ${chk('cortesia','Scritta "Copia di cortesia"')}
+  <label>Testo libero a piè di pagina (facoltativo)</label><textarea name="piede" rows="2" oninput="aggAspetto()">${esc(P.piede)}</textarea>
+  </div>
+  <h3>Anteprima</h3><div class="anteprima" id="antAsp">${htmlFattura(fatturaEsempio(),P)}</div>`;
+}
+function aggAspetto(){
+  const P=S.impostazioni.pdf, q=n=>document.querySelector(`#asp [name="${n}"]`);
+  ['modello','colore','logoPos','piede'].forEach(k=>P[k]=q(k).value);
+  ['carattere','logoAltezza'].forEach(k=>P[k]=num(q(k).value));
+  ['dettaglio','banca','scadenza','contatti','cortesia'].forEach(k=>P[k]=q(k).checked);
+  salva(); $('#antAsp').innerHTML=htmlFattura(fatturaEsempio(),P);
+}
+function caricaLogo(file){
+  if(!file) return;
+  const img=new Image(), u=URL.createObjectURL(file);
+  img.onload=()=>{
+    const k=Math.min(1, 600/img.width, 300/img.height);
+    const cv=document.createElement('canvas'); cv.width=Math.round(img.width*k); cv.height=Math.round(img.height*k);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    S.impostazioni.pdf.logo=cv.toDataURL('image/png'); URL.revokeObjectURL(u); ridisegna();
+  };
+  img.onerror=()=>alert('Immagine non leggibile.');
+  img.src=u;
+}
+
+/* ---------- DICITURE ---------- */
+function diciture(){
+  const d=S.impostazioni.diciture||{};
+  return `<h2>Diciture di legge</h2>
+  <div class="info">L'app sceglie da sola quali frasi mettere in fattura, in base al tuo regime e alle impostazioni di ogni mandante (IVA, ritenuta, Enasarco). Qui puoi cambiarne il testo. Se lasci un campo vuoto si usa il testo standard (mostrato in grigio).<br><b>Fai verificare i testi dal commercialista.</b> Le fatture già fatte mantengono le loro diciture.</div>
+  <div class="card" id="dic">${Object.keys(DICITURE_STD).map(k=>`<label>${NOMI_DICITURE[k]}</label><textarea name="${k}" rows="2" placeholder="${esc(DICITURE_STD[k])}">${esc(d[k]||'')}</textarea>`).join('')}
+  <p class="muted">Nei testi puoi usare {aliquota}, {base} e {enasarco}: vengono sostituiti con le percentuali impostate.</p>
+  <div class="btns"><button class="btn" onclick="salvaDiciture()">Salva</button></div></div>
+  <h3>Esenzioni particolari per una mandante</h3><p class="muted">Per una mandante estera o con esenzione IVA particolare: apri la mandante e scegli il "Trattamento IVA".</p>`;
+}
+function salvaDiciture(){
+  const d={}; Object.keys(DICITURE_STD).forEach(k=>{const v=document.querySelector(`#dic [name="${k}"]`).value.trim(); if(v) d[k]=v;});
+  S.impostazioni.diciture=d; ridisegna(); alert('Diciture salvate.');
 }
 
 function aiuto(){
@@ -759,7 +1045,12 @@ function aiuto(){
    ['Dove sono salvati i miei dati?','Solo su questo dispositivo, dentro il browser. Nessuno li vede e non vanno su internet. Per questo è importante fare spesso la <b>copia di sicurezza</b> (Altro → Crea copia) e salvarla su Google Drive.'],
    ['Come lo uso su PC, tablet e telefono?','Ogni dispositivo ha i suoi dati. Per passare da uno all\'altro: sul primo fai "Crea copia di sicurezza" e salvala su Google Drive; sull\'altro fai "Carica una copia" e scegli quel file. Lavora su un dispositivo alla volta.'],
    ['Da dove comincio?','1) Altro → I miei dati: inserisci P.IVA, codice fiscale e regime. 2) Mandanti: aggiungi le case che rappresenti. 3) Provvigioni: registra le provvigioni maturate (anche da file CSV). 4) Fatture: crea la fattura scegliendo mandante e periodo.'],
-   ['Come vengono calcolati gli importi in fattura?','Imponibile = provvigioni. Regime ordinario: si aggiunge l\'IVA (22%); la mandante trattiene la ritenuta d\'acconto (23% sul 50% dell\'imponibile = 11,5%) e la tua quota Enasarco (8,5%). Regime forfettario: niente IVA né ritenuta, bollo da 2 € sopra 77,47 €; l\'Enasarco si trattiene comunque. Le percentuali si cambiano in "I miei dati".'],
+   ['Come vengono calcolati gli importi in fattura?','Imponibile = provvigioni. Regime ordinario: si aggiunge l\'IVA (22%); la mandante trattiene la ritenuta d\'acconto (23% sul 50% dell\'imponibile = 11,5%) e la tua quota Enasarco (8,5%). Regime forfettario o dei minimi: niente IVA né ritenuta, bollo da 2 € sopra 77,47 €; l\'Enasarco si trattiene comunque. Le percentuali si cambiano in "I miei dati"; le eccezioni per una singola mandante (estera, esente) nella scheda della mandante.'],
+   ['Come registro gli accordi con una mandante?','Apri la mandante e, in "Accordi provvigionali", aggiungi le percentuali concordate (es. Linea base 8%, Promozioni 5%, Cliente X 4%) con eventuali note. Quando registri una provvigione scegli l\'accordo e l\'app calcola l\'importo dal venduto. Nelle "Note sul contratto" puoi scrivere le altre condizioni (star del credere, tempi di pagamento, premi).'],
+   ['Posso scrivere la provvigione a mano?','Sì. In "Come si calcola" scegli "Importo a mano": scrivi direttamente l\'importo, senza venduto e percentuale. Utile per provvigioni a scaglioni, premi o quando ti basi sull\'estratto conto. Anche dopo un calcolo puoi sempre correggere l\'importo a mano.'],
+   ['Quali diciture vengono scritte in fattura?','L\'app aggiunge da sola le frasi di legge: esenzione IVA (forfettario, minimi, mandante estera art. 7-ter, altre esenzioni), ritenuta d\'acconto o sua non applicazione, contributo Enasarco, imposta di bollo. Le vedi prima di creare la fattura. Puoi cambiarne il testo in Altro → Diciture di legge. Le stesse frasi vanno anche nel file XML (campo Causale).'],
+   ['Ho una mandante estera o con esenzione IVA particolare','Apri la mandante e in "Fiscale" scegli il trattamento IVA (UE o extra UE art. 7-ter, oppure "Altra esenzione" scrivendo la dicitura e il codice natura). Puoi anche indicare se la ritenuta e l\'Enasarco vanno trattenuti. Per l\'estero fatti confermare tutto dal commercialista.'],
+   ['Come personalizzo il PDF della fattura?','Altro → Aspetto della fattura: scegli il modello (Classico, Moderno, Essenziale), il colore, carica il tuo logo e decidi cosa mostrare (dettaglio provvigioni, IBAN, scadenza, contatti, testo a piè di pagina). L\'anteprima si aggiorna subito. Da una fattura usa "Anteprima" e poi "Stampa / PDF" (scegli "Salva come PDF").'],
    ['Cos\'è il controllo dell\'estratto conto?','Quando la mandante ti manda l\'estratto conto delle provvigioni, scrivi l\'importo che ti riconosce nella provvigione. Se non coincide con quanto ti aspettavi, la riga diventa rossa. In Provvigioni puoi filtrare "Con differenze".'],
    ['Come invio la fattura elettronica?','Apri la fattura e premi "File XML fattura elettronica". Caricalo sul portale "Fatture e Corrispettivi" dell\'Agenzia delle Entrate, oppure dallo al commercialista. Il PDF (Stampa / PDF) è solo una copia di cortesia. L\'invio automatico arriverà più avanti.'],
    ['Ho sbagliato una fattura, cosa faccio?','Se non l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI serve una nota di credito: chiedi al commercialista (in questa versione non è ancora disponibile).'],

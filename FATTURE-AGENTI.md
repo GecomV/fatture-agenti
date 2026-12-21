@@ -37,10 +37,11 @@ Copyright Vincenzo Muià – file LICENSE.
 - Testi delle diciture; bollo ed Enasarco con mandanti estere; causale ritenuta (Q mono / R pluri).
 
 ## Da fare – Vincenzo
-1. Provare la v0.2 sul PC con i dati di esempio; dire cosa cambiare.
-2. Far controllare al commercialista una fattura di prova (PDF + XML) e le diciture.
+- 21/12: app installata e in uso con i dati reali (dati di esempio cancellati).
+1. Fare spesso la copia di sicurezza (Altro → Crea copia) e salvarla sul Drive personale.
+2. Far controllare al commercialista la prima fattura vera (PDF + XML) e le diciture, prima di inviarla.
 3. Massimale Enasarco dell'anno in "I miei dati" (se serve).
-4. Aprire l'indirizzo dell'app sul telefono e installarla ("Aggiungi a schermata Home").
+4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.
 
 ## Da fare – Claude (dopo ok)
 - Nota di credito; scadenzario Enasarco/FIRR; ricerca.

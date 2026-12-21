@@ -43,6 +43,20 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
  if(mas.a[0]!==20000||Math.abs(mas.usato-30478)>0.01||mas.b[0]>=15000||mas.c[0]!==0||mas.c[1]!==0||mas.d[0]!==2025||mas.d[1]!==30057) { console.log('ERRORE massimale'); process.exit(1); }
  if(mas.xc.includes('RT04')||!mas.c[2].includes('Massimale')) { console.log('ERRORE massimale XML/diciture'); process.exit(1); }
  fs.writeFileSync(path.join(out,'massimale.xml'),mas.xc);
+ // Minimale Enasarco 2026 plurimandatario (515 €): mandante con 1.000 € di provvigioni (contributi 170 €) -> integrazione 345, tua quota 172,50;
+ // mandato iniziato a settembre (2 trimestri) -> minimale 257,50; mandante senza provvigioni -> niente
+ const mn=await pg.evaluate(()=>{
+   S.impostazioni.tipoAgente='plurimandatario'; const y=2026;
+   const nm=(nome,ini)=>{ const m={id:'mn-'+nome,nome,piva:'01234567890',indirizzo:'Via Prova 1',cap:'00100',comune:'Roma',provincia:'RM',nazione:'IT',iva:'normale',ritenuta:true,enasarco:true,accordi:[],inizioMandato:ini||''}; S.mandanti.push(m); return m; };
+   const A=nm('Minimo A'), B=nm('Minimo B',`${y}-09-15`), C=nm('Minimo C');
+   const fat=(m,d,v)=>{ S.provvigioni.push({id:'pv'+m.id,fatturaId:null,data:d,mandanteId:m.id,provvigione:v,modo:'manuale'}); location.hash='#fatture'; nuovaFattura(); const q=n=>document.querySelector('#modal [name='+n+']');
+     q('mandanteId').value=m.id; q('dal').value=d; q('al').value=d; q('data').value=d; aggFattura(); salvaFattura(); chiudiModal(); };
+   fat(A,`${y}-03-10`,1000); fat(B,`${y}-10-10`,1000);
+   const sc=elencoScadenze(y).filter(x=>x.key.startsWith('min-')&&x.nome.startsWith('Minimo'));
+   return {a:minimaleMandante(A.id,y), b:minimaleMandante(B.id,y), c:minimaleMandante(C.id,y), sc:sc.map(x=>[x.nome,x.scadenza,x.totale])};
+ });
+ console.log('minimale', JSON.stringify([[mn.a.minimo,mn.a.contributi,mn.a.integrazione,mn.a.quota],[mn.b.trim,mn.b.minimo,mn.b.integrazione],mn.c,mn.sc]));
+ if(mn.a.integrazione!==345||mn.a.quota!==172.5||mn.b.trim!==2||mn.b.minimo!==257.5||mn.b.integrazione!==87.5||mn.c!==null||mn.sc.length!==2||mn.sc[0][1]!=='2027-02-20') { console.log('ERRORE minimale'); process.exit(1); }
  for(const p of ['home','provvigioni','fatture','mandanti','clienti','riepiloghi','altro','impostazioni','aiuto','aspetto','diciture','scadenze']){ await pg.goto(U+'#'+p); }
  console.log(errs.length?'ERRORI: '+errs.join(' / '):'Nessun errore'); await b.close(); process.exit(errs.length?1:0);
 })();

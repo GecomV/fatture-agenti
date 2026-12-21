@@ -34,7 +34,7 @@ nav{background:var(--carta);border-right:1px solid var(--linea);width:210px;padd
 nav a{display:flex;align-items:center;gap:10px;padding:10px 18px;color:var(--testo);text-decoration:none;font-size:15px}
 nav a .ico{width:22px;text-align:center}
 nav a.on{background:#e8efe9;color:var(--blu);font-weight:600;border-left:3px solid var(--blu);padding-left:15px}
-main{flex:1;padding:18px;max-width:1100px;width:100%;padding-bottom:90px}
+main{flex:1;min-width:0;padding:18px;max-width:1100px;width:100%;padding-bottom:90px}
 h2{font-size:20px;margin:0 0 14px}
 h3{font-size:16px;margin:18px 0 8px}
 .card{background:var(--carta);border:1px solid var(--linea);border-radius:var(--r);padding:14px;margin-bottom:14px}
@@ -173,7 +173,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.6.0';
+const VERSIONE = '0.7.0';
 
 const DEFAULT = {
   impostazioni: {
@@ -188,7 +188,8 @@ const DEFAULT = {
     enasarcoAgente:8.5,            // quota a carico agente %
     enasarcoTotale:17,             // aliquota totale (agente + mandante) %
     massimaleSi:true,              // applica il massimale provvigionale Enasarco
-    enasarcoMassimali:{},          // valori inseriti a mano per anno (sostituiscono quelli ufficiali)
+    enasarcoMassimali:{},
+    enasarcoMinimali:{},           // minimali inseriti a mano per anno          // valori inseriti a mano per anno (sostituiscono quelli ufficiali)
     bolloAddebita:true,
     giorniPagamento:30,
     noteFattura:'',
@@ -217,6 +218,7 @@ function unisci(d){
   r.impostazioni.diciture=Object.assign({}, di.diciture||{});
   r.impostazioni.pdf=Object.assign(structuredClone(DEFAULT.impostazioni.pdf), di.pdf||{});
   r.impostazioni.enasarcoMassimali=Object.assign({}, di.enasarcoMassimali||{});
+  r.impostazioni.enasarcoMinimali=Object.assign({}, di.enasarcoMinimali||{});
   if(num(di.enasarcoMassimale)>0 && !r.impostazioni.enasarcoMassimali[new Date().getFullYear()]) r.impostazioni.enasarcoMassimali[new Date().getFullYear()]=num(di.enasarcoMassimale); // vecchia impostazione unica
   if(r.impostazioni.pdf.colore==='#1f4e79') r.impostazioni.pdf.colore='#123b2f'; // vecchio colore predefinito
   ['mandanti','clienti','provvigioni','fatture'].forEach(k=>r[k]=Array.isArray(d[k])?d[k]:[]);
@@ -284,6 +286,36 @@ function massimaleDi(y, i=S.impostazioni){
   if(MASSIMALI[y]) return {valore:MASSIMALI[y][k], fonte:'ufficiale'};
   const anni=Object.keys(MASSIMALI).map(Number).sort((a,b)=>a-b), vicino=anni.filter(a=>a<=y).pop()||anni[0];
   return {valore:MASSIMALI[vicino][k], fonte:'stimato', da:vicino};
+}
+// Minimale contributivo annuo per mandante (contributo totale agente + mandante). Se i contributi dell'anno sono
+// inferiori, la mandante versa la differenza (con il 4° trimestre, entro il 20/2). Dovuto solo se nell'anno ci sono
+// provvigioni; ridotto per trimestri se il mandato inizia o finisce durante l'anno.
+const MINIMALI = { 2025:{mono:1011, pluri:507}, 2026:{mono:1026, pluri:515} };
+function minimaleDi(y, i=S.impostazioni){
+  const man=num((i.enasarcoMinimali||{})[y]); if(man>0) return {valore:man, fonte:'manuale'};
+  const k=i.tipoAgente==='monomandatario'?'mono':'pluri';
+  if(MINIMALI[y]) return {valore:MINIMALI[y][k], fonte:'ufficiale'};
+  const anni=Object.keys(MINIMALI).map(Number).sort((a,b)=>a-b), vicino=anni.filter(a=>a<=y).pop()||anni[0];
+  return {valore:MINIMALI[vicino][k], fonte:'stimato', da:vicino};
+}
+function trimestriMandato(m, y){ // trimestri dell'anno y in cui il mandato è in vigore (anche per pochi giorni)
+  let n=0; TRIM.forEach(t=>{ const da=`${y}-${t.da}`, a=`${y}-${t.a}`;
+    if((!m||!m.inizioMandato||m.inizioMandato<=a) && (!m||!m.fineMandato||m.fineMandato>=da)) n++; });
+  return n;
+}
+function minimaleMandante(mid, y){
+  const i=S.impostazioni, m=mand(mid);
+  if(m && (m.enasarco===false || m.iva==='ue' || m.iva==='extraue')) return null;
+  const docs=S.fatture.filter(f=>f.mandanteId===mid && !f.annullata && annoCompetenza(f)===y && f.calc.enaSi!==false);
+  const maturate=S.provvigioni.filter(p=>p.mandanteId===mid && anno(p.data)===y).reduce((s,p)=>s+num(p.provvigione),0);
+  const fatturate=docs.reduce((s,f)=>s+segno(f)*(f.calc.provv||0),0);
+  if(maturate<=0 && fatturate<=0) return null; // rapporto senza provvigioni nell'anno: minimale non dovuto
+  const tot=num(i.enasarcoTotale||17), ag=num(i.enasarcoAgente||8.5);
+  const contributi=r2(docs.reduce((s,f)=>s+segno(f)*(f.calc.baseEnasarco||0),0)*tot/100);
+  const M=minimaleDi(y), trim=trimestriMandato(m,y);
+  if(!trim) return null;
+  const minimo=r2(M.valore*trim/4), integrazione=r2(Math.max(0,minimo-contributi));
+  return {anno:y, minimo, valore:M.valore, fonte:M.fonte, da:M.da, trim, contributi, integrazione, quota:r2(integrazione*(tot?ag/tot:0.5))};
 }
 function enasarcoGiaUsato(mid, an, escludiId){
   return S.fatture.filter(f=>f.mandanteId===mid && annoCompetenza(f)===an && f.id!==escludiId && !f.annullata)
@@ -400,6 +432,7 @@ function home(){
   let avvisi='';
   if(!imp.piva || !imp.cf) avvisi+=`<div class="avviso">Per cominciare completa i <b>tuoi dati</b> (P.IVA, codice fiscale, regime). <a href="#impostazioni">Vai ai miei dati</a></div>`;
   if(!S.mandanti.length) avvisi+=`<div class="avviso">Aggiungi almeno una <b>casa mandante</b>. <a href="#mandanti">Vai alle mandanti</a></div>`;
+  if(minimaleDi(an).fonte==='stimato') avvisi+=`<div class="avviso">Il minimale Enasarco ${an} non è ancora inserito: per ora uso quello del ${minimaleDi(an).da}. Quando Enasarco lo pubblica, scrivilo in <a href="#impostazioni">I miei dati</a>.</div>`;
   if(imp.massimaleSi!==false && massimaleDi(an).fonte==='stimato') avvisi+=`<div class="avviso">Il massimale Enasarco ${an} non è ancora inserito: per ora uso quello del ${massimaleDi(an).da}. Quando Enasarco lo pubblica (di solito a inizio anno) scrivilo in <a href="#impostazioni">I miei dati</a>.</div>`;
   const ub = S.meta.ultimoBackup;
   const giorni = ub ? Math.floor((Date.now()-new Date(ub))/864e5) : null;
@@ -458,6 +491,8 @@ function formMandante(mid){
       <option value="extraue" ${iv==='extraue'?'selected':''}>Mandante extra UE – art. 7-ter</option>
       <option value="altro" ${iv==='altro'?'selected':''}>Altra esenzione (scrivo io la dicitura)</option></select></div>
     <div><label>Ritenuta d'acconto</label><select name="ritenuta"><option value="1" ${m.ritenuta!==false?'selected':''}>Applicata (se dovuta)</option><option value="0" ${m.ritenuta===false?'selected':''}>Non applicata</option></select></div>
+    <div><label>Inizio mandato (se durante l'anno)</label><input type="date" name="inizioMandato" value="${esc(m.inizioMandato)}"></div>
+    <div><label>Fine mandato (se cessato)</label><input type="date" name="fineMandato" value="${esc(m.fineMandato)}"></div>
     <div><label>Contributo Enasarco</label><select name="enasarco"><option value="1" ${m.enasarco!==false?'selected':''}>Trattenuto</option><option value="0" ${m.enasarco===false?'selected':''}>Non trattenuto</option></select></div>
   </div>
   <div id="ivaAltro" style="display:${iv==='altro'?'':'none'}" class="griglia">
@@ -489,7 +524,7 @@ function salvaMandante(mid){
   leggiAcc();
   const acc=accTmp.filter(a=>a.nome||a.percentuale!=null).map(a=>({...a,nome:a.nome||('Accordo '+pc(a.percentuale))}));
   const d={nome:val('nome'),piva:val('piva').replace(/\s/g,''),cf:val('cf').toUpperCase(),indirizzo:val('indirizzo'),cap:val('cap'),comune:val('comune'),provincia:val('provincia').toUpperCase(),nazione:(val('nazione')||'IT').toUpperCase(),codDest:val('codDest').toUpperCase(),pec:val('pec'),
-    iva:val('iva'),ritenuta:val('ritenuta')==='1',enasarco:val('enasarco')==='1',natura:val('natura'),dicituraIva:val('dicituraIva'),
+    iva:val('iva'),ritenuta:val('ritenuta')==='1',enasarco:val('enasarco')==='1',natura:val('natura'),dicituraIva:val('dicituraIva'),inizioMandato:val('inizioMandato'),fineMandato:val('fineMandato'),
     accordi:acc,percentuale:acc.length?acc[0].percentuale:null,note:val('note')};
   if(!d.nome) return alert('Inserisci la ragione sociale.');
   if(d.iva==='altro' && !d.dicituraIva) return alert('Scrivi la dicitura dell\'esenzione IVA.');
@@ -1008,14 +1043,15 @@ function riepiloghi(){
     r.firr=firr(r.mat,i.tipoAgente);
     Object.keys(tot).forEach(k=>tot[k]+=r[k]);
     const M=massimaleDi(annoSel), usato=r2(enasarcoGiaUsato(mid,annoSel,null));
-    const mx = M.valore&&usato>0 ? `<div class="muted">massimale: ${eur(usato)} su ${eur(M.valore)}</div>${usato>=M.valore-0.004?'<span class="tag ok">Massimale raggiunto</span>':''}` : '';
-    return `<tr><td><b>${esc(r.nome)}</b></td><td class="n">${eur(r.mat)}</td><td class="n">${eur(r.fat)}</td><td class="n">${eur(r.ena)}${mx}</td><td class="n">${eur(r.firr)}</td><td class="n">${eur(r.rit)}</td><td class="n">${eur(r.inc)}</td></tr>`;}).join('');
+    const mx = M.valore&&usato>0 ? `<div class="muted">massimale: ${eur(usato)}</div><div class="muted">su ${eur(M.valore)}</div>${usato>=M.valore-0.004?'<span class="tag ok">Massimale raggiunto</span>':''}` : '';
+    const mn=minimaleMandante(mid,annoSel), mi = mn ? (mn.integrazione>0 ? `<div class="muted">minimale ${eur(mn.minimo)}</div><div class="muted">integrazione ${eur(mn.integrazione)}</div><div class="muted">tua quota ${eur(mn.quota)}</div><span class="tag att">Sotto il minimale</span>` : `<div class="muted">minimale ${eur(mn.minimo)} superato</div>`) : '';
+    return `<tr><td><b>${esc(r.nome)}</b></td><td class="n">${eur(r.mat)}</td><td class="n">${eur(r.fat)}</td><td class="n">${eur(r.ena)}${mx}${mi}</td><td class="n">${eur(r.firr)}</td><td class="n">${eur(r.rit)}</td><td class="n">${eur(r.inc)}</td></tr>`;}).join('');
   return `<h2>Riepiloghi</h2>
   <div class="filtri"><select onchange="annoSel=Number(this.value);vai()">${opzAnni(annoSel)}</select></div>
   <div class="card tab">${righe?`<table><tr><th>Mandante</th><th class="n">Provvigioni maturate</th><th class="n">Fatturato (meno note di credito)</th><th class="n">Enasarco trattenuto (tua quota)</th><th class="n">FIRR stimato</th><th class="n">Ritenute subite</th><th class="n">Incassato netto</th></tr>${righe}
   <tr class="tot"><td>Totale ${annoSel}</td><td class="n">${eur(tot.mat)}</td><td class="n">${eur(tot.fat)}</td><td class="n">${eur(tot.ena)}</td><td class="n">${eur(tot.firr)}</td><td class="n">${eur(tot.rit)}</td><td class="n">${eur(tot.inc)}</td></tr></table>`:'<div class="vuoto">Nessun dato per questo anno.</div>'}</div>
   <div class="info"><b>Come leggere:</b><br>
-  • <b>Enasarco trattenuto</b>: la tua metà del contributo, che la mandante trattiene e versa per te. La mandante versa anche la sua metà. Sotto vedi quanto hai usato del massimale annuo di quella mandante (${eur(massimaleDi(annoSel).valore)} per il ${annoSel}${massimaleDi(annoSel).fonte==='stimato'?', stimato':''}): raggiunto il massimale, l'Enasarco non si trattiene più.<br>
+  • <b>Enasarco trattenuto</b>: la tua metà del contributo, che la mandante trattiene e versa per te. La mandante versa anche la sua metà. Sotto vedi quanto hai usato del massimale annuo di quella mandante (${eur(massimaleDi(annoSel).valore)} per il ${annoSel}${massimaleDi(annoSel).fonte==='stimato'?', stimato':''}): raggiunto il massimale, l'Enasarco non si trattiene più. Se invece i contributi totali dell'anno (tuoi + della mandante) restano sotto il <b>minimale</b> (${eur(minimaleDi(annoSel).valore)} per il ${annoSel}), la mandante versa la differenza e può trattenerti la tua metà.<br>
   • <b>FIRR stimato</b>: indennità di fine rapporto che la mandante accantona ogni anno all'Enasarco, calcolata sulle provvigioni maturate (scaglioni ${i.tipoAgente==='monomandatario'?'monomandatario: 4% fino a 12.400 €, 2% fino a 18.600 €, 1% oltre':'plurimandatario: 4% fino a 6.200 €, 2% fino a 9.300 €, 1% oltre'}). È a carico della mandante, non tuo.<br>
   • <b>Ritenute subite</b>: anticipi di IRPEF già pagati per te. Servono al commercialista per la dichiarazione (controlla le Certificazioni Uniche).<br>
   Sono stime per il tuo controllo: fanno fede i conteggi di mandanti, Enasarco e commercialista.</div>
@@ -1112,6 +1148,10 @@ function impostazioni(){
   <p class="muted">Il massimale vale per ogni mandante e per anno di maturazione delle provvigioni (non si riduce per frazioni d'anno). Oltre il massimale l'Enasarco non si trattiene più. I valori ufficiali sono già inseriti; scrivi un valore solo se vuoi cambiarlo o per un anno nuovo.</p>
   <div class="griglia">${(()=>{const y=new Date().getFullYear(); return [...new Set([...Object.keys(MASSIMALI).map(Number),y-1,y,y+1])].sort().filter(a=>a>=y-1).map(a=>{const M=massimaleDi(a,{...i,massimaleSi:true,enasarcoMassimali:{}}); return `<div><label>Massimale ${a} ${MASSIMALI[a]?'(ufficiale: '+eur(M.valore)+')':'(non ancora pubblicato)'}</label><input name="mass-${a}" value="${(i.enasarcoMassimali||{})[a]||''}" inputmode="decimal" placeholder="${MASSIMALI[a]?String(M.valore):'es. dal sito Enasarco'}"></div>`;}).join('');})()}
   </div>
+  <h3>Minimali Enasarco per anno</h3>
+  <p class="muted">Contributo minimo annuo per ogni mandante (tua quota + quota mandante). Vale solo se nell'anno hai maturato provvigioni con quella mandante; se il mandato inizia o finisce durante l'anno si riduce per trimestri (date del mandato nella scheda della mandante). I valori ufficiali sono già inseriti; scrivi un valore solo per cambiarlo o per un anno nuovo.</p>
+  <div class="griglia">${(()=>{const y=new Date().getFullYear(); return [...new Set([...Object.keys(MINIMALI).map(Number),y-1,y,y+1])].sort().filter(a=>a>=y-1).map(a=>{const M=minimaleDi(a,{...i,enasarcoMinimali:{}}); return `<div><label>Minimale ${a} ${MINIMALI[a]?'(ufficiale: '+eur(M.valore)+')':'(non ancora pubblicato)'}</label><input name="min-${a}" value="${(i.enasarcoMinimali||{})[a]||''}" inputmode="decimal" placeholder="${MINIMALI[a]?String(M.valore):'es. dal sito Enasarco'}"></div>`;}).join('');})()}
+  </div>
   <p class="muted">I testi di legge che compaiono in fattura si trovano in <a href="#diciture">Diciture di legge</a>. Valori proposti: IVA 22%, ritenuta 23% sul 50%, Enasarco 8,5% a tuo carico (metà del 17%). I massimali Enasarco cambiano ogni anno (sotto).</p>
   <div class="btns"><button class="btn" onclick="salvaImp()">Salva</button></div></div>`;
 }
@@ -1122,6 +1162,7 @@ function salvaImp(){
   ['aliquotaIva','ritenutaAliquota','ritenutaBase','enasarcoAgente','enasarcoTotale','giorniPagamento'].forEach(k=>i[k]=num(q(k)));
   i.bolloAddebita=q('bolloAddebita')==='1'; i.ritenutaSi=q('ritenutaSi')==='1'; i.massimaleSi=q('massimaleSi')==='1';
   i.enasarcoMassimali={}; document.querySelectorAll('#imp [name^="mass-"]').forEach(e=>{ const v=num(e.value); if(v>0) i.enasarcoMassimali[e.name.slice(5)]=v; });
+  i.enasarcoMinimali={}; document.querySelectorAll('#imp [name^="min-"]').forEach(e=>{ const v=num(e.value); if(v>0) i.enasarcoMinimali[e.name.slice(4)]=v; });
   if(i.piva && !/^\d{11}$/.test(i.piva)) alert('Attenzione: la partita IVA dovrebbe avere 11 cifre.');
   ridisegna(); alert('Dati salvati.');
 }
@@ -1182,6 +1223,11 @@ function elencoScadenze(y){
         scadenza:t.sc(y),base,quota,totale:r2(base*num(i.enasarcoTotale||17)/100),n:ff.length});
     });
   });
+  // Integrazione al minimale: con il 4° trimestre (entro il 20 febbraio dell'anno dopo)
+  const mmin=[...new Set([...S.fatture.filter(f=>!f.annullata&&annoCompetenza(f)===y).map(f=>f.mandanteId),...S.provvigioni.filter(p=>anno(p.data)===y).map(p=>p.mandanteId)])];
+  mmin.forEach(mid=>{ const x=minimaleMandante(mid,y); if(!x||x.integrazione<=0) return;
+    out.push({key:`min-${y}-${mid}`,tipo:'Enasarco',titolo:`Integrazione al minimale Enasarco ${y}`,mid,nome:mand(mid)?.nome||'?',scadenza:`${y+1}-02-20`,base:x.contributi,quota:x.quota,totale:x.integrazione,n:0,minimale:x});
+  });
   // FIRR sull'anno: provvigioni maturate per mandante (come nei Riepiloghi)
   const mm=[...new Set(S.provvigioni.filter(p=>anno(p.data)===y).map(p=>p.mandanteId))];
   mm.forEach(mid=>{
@@ -1209,7 +1255,7 @@ function boxProssime(){
 }
 function scadenze(){
   const l=elencoScadenze(annoScad), i=S.impostazioni;
-  const riga=x=>`<tr><td class="nascondi-m">${dataIt(x.scadenza)}</td><td><div class="solo-m"><b>${dataIt(x.scadenza)}</b></div><b>${esc(x.nome)}</b><div class="muted">${esc(x.titolo)}${x.tipo==='Enasarco'?` · ${x.n} ${x.n===1?'documento':'documenti'}`:''}</div></td>
+  const riga=x=>`<tr><td class="nascondi-m">${dataIt(x.scadenza)}</td><td><div class="solo-m"><b>${dataIt(x.scadenza)}</b></div><b>${esc(x.nome)}</b><div class="muted">${esc(x.titolo)}${x.minimale?` · minimale ${eur(x.minimale.minimo)}${x.minimale.trim<4?` (${x.minimale.trim} trimestri)`:''}, contributi ${eur(x.minimale.contributi)}`:x.tipo==='Enasarco'?` · ${x.n} ${x.n===1?'documento':'documenti'}`:''}</div></td>
     <td class="n nascondi-m">${eur(x.base)}</td>
     <td class="n">${eur(x.totale)}${x.tipo==='Enasarco'?`<div class="muted">tua quota ${eur(x.quota)}</div>`:''}<div class="solo-m">${statoScad(x)}</div></td>
     <td class="nascondi-m">${statoScad(x)}</td>
@@ -1222,7 +1268,7 @@ function scadenze(){
   Dopo la scadenza controlla sul portale <b>inEnasarco</b> che il versamento ci sia e spunta "Verificato".</div>
   ${tab('Enasarco','Contributi Enasarco (trimestrali)','Imponibile')}
   ${tab('FIRR','FIRR – indennità di fine rapporto (annuale)','Provvigioni anno')}
-  <p class="muted">Contributo totale = ${pc(i.enasarcoTotale||17)} dell'imponibile (tua quota ${pc(i.enasarcoAgente)} + quota mandante), entro il massimale se impostato. Scadenze: 20 maggio, 20 agosto, 20 novembre, 20 febbraio; FIRR entro il 31 marzo dell'anno dopo. Non sono considerati il minimale contributivo annuo, che la mandante integra con il 4° trimestre, né eventuali proroghe. Sono stime: fanno fede i dati sul portale Enasarco.</p>`;
+  <p class="muted">Contributo totale = ${pc(i.enasarcoTotale||17)} dell'imponibile (tua quota ${pc(i.enasarcoAgente)} + quota mandante), entro il massimale se impostato. Scadenze: 20 maggio, 20 agosto, 20 novembre, 20 febbraio; FIRR entro il 31 marzo dell'anno dopo. Se in un anno i contributi di una mandante restano sotto il <b>minimale</b> (${eur(minimaleDi(annoScad).valore)} per il ${annoScad}${minimaleDi(annoScad).fonte==='stimato'?', stimato':''}), compare la riga "Integrazione al minimale": la differenza la versa la mandante entro il 20 febbraio, e può trattenerti la tua metà. Non sono considerate eventuali proroghe. Sono stime: fanno fede i dati sul portale Enasarco.</p>`;
 }
 function verifica(key, si){
   if(si) S.verifiche[key]={ok:true,data:oggi()}; else delete S.verifiche[key];
@@ -1328,6 +1374,7 @@ function aiuto(){
    ['Ho sbagliato una fattura, cosa faccio?','Se NON l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI, apri la fattura e premi "Nota di credito": storno totale (e poi rifai la fattura giusta) oppure parziale.'],
    ['Come funziona la nota di credito?','Apri la fattura e premi "Nota di credito". Totale: annulla tutta la fattura (o quello che resta) e, se vuoi, rimette le provvigioni "da fatturare" per rifare la fattura giusta. Parziale: scrivi l\'imponibile da stornare (es. provvigione di un ordine annullato); IVA, ritenuta ed Enasarco si ricalcolano con le stesse percentuali della fattura. Le note hanno una numerazione propria (NC1/2026, NC2/2026…), PDF e file XML (tipo TD04, collegato alla fattura). Nei riepiloghi gli importi vengono sottratti. Fai verificare al commercialista le prime note.'],
    ['Come cerco qualcosa?','Tocca la lente 🔍 in alto a destra e scrivi: nome di un cliente o di una mandante, numero di fattura o di ordine, un importo (es. 248,00) o una data (es. 20/02/2026). Con più parole trovi solo ciò che le contiene tutte. Tocca un risultato per aprirlo.'],
+   ['Cos\'è il minimale Enasarco?','È il contributo minimo annuo per ogni mandante (tua quota + quota mandante): per il 2026 1.026 € se sei monomandatario, 515 € se sei plurimandatario. Se in un anno, con una mandante, hai maturato provvigioni ma i contributi restano sotto il minimale, la mandante versa la differenza insieme al 4° trimestre (entro il 20 febbraio dell\'anno dopo) e può trattenerti la tua metà. Se in quell\'anno non hai maturato provvigioni, il minimale non è dovuto. Se il mandato è iniziato o finito durante l\'anno, scrivi le date nella scheda della mandante: il minimale si riduce per trimestri. Lo vedi in <b>Scadenze</b> ("Integrazione al minimale") e nei <b>Riepiloghi</b>. Non cambia le fatture. I valori dei nuovi anni si inseriscono in Altro → I miei dati.'],
    ['Come funziona il massimale Enasarco?','Per ogni mandante, l\'Enasarco si trattiene solo fino a un tetto annuo di provvigioni (2026: 30.478 € plurimandatario, 45.717 € monomandatario). L\'app somma le fatture della stessa mandante e dello stesso anno: la fattura che supera il tetto ha l\'Enasarco solo sulla parte che manca, le successive non lo hanno più, con la dicitura in fattura. Conta l\'anno in cui la provvigione è maturata, non la data della fattura: per questo nella nuova fattura c\'è "Anno di competenza". I valori ufficiali sono già inseriti; ogni anno nuovo va aggiunto in I miei dati quando Enasarco lo pubblica.'],
    ['A cosa serve la pagina Scadenze?','Mostra quando ogni mandante deve versare all\'Enasarco i contributi (ogni trimestre: 20 maggio, 20 agosto, 20 novembre, 20 febbraio) e il FIRR (entro il 31 marzo dell\'anno dopo), con gli importi stimati dalle tue fatture. Dopo la scadenza controlla sul portale inEnasarco che il versamento ci sia e spunta "Verificato". Con "Aggiungi al calendario" scarichi un file con un promemoria 5 giorni dopo ogni scadenza: aprilo e il telefono lo aggiunge al tuo calendario. Le scadenze vicine compaiono anche nella pagina iniziale. Su PC trovi Scadenze nel menu a sinistra, su telefono in Altro.'],
    ['Cos\'è il FIRR nei riepiloghi?','È l\'indennità di fine rapporto che ogni mandante accantona per te all\'Enasarco ogni anno. L\'app la stima sulle provvigioni maturate, per farti controllare i conteggi delle mandanti.'],

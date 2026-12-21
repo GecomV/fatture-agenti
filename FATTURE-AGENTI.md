@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.6.0)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.7.0)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -18,13 +18,18 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.6.0 (21/12/2026)
+## Stato – versione 0.7.0 (21/12/2026)
+- v0.7: MINIMALE ENASARCO per mandante (contributo totale annuo; 2025 mono 1.011 / pluri 507, 2026 mono 1.026 /
+  pluri 515; anni nuovi in "I miei dati"). Dovuto solo se nell'anno ci sono provvigioni; ridotto per trimestri
+  con le nuove date "inizio/fine mandato" della mandante. Integrazione = minimale - contributi (anno di
+  competenza), scadenza 20/2 anno dopo, tua quota = metà. In Scadenze e Riepiloghi; non cambia le fatture.
+  Corretto: tabella Riepiloghi che sporgeva su PC.
 - v0.6: MASSIMALE ENASARCO per anno di competenza (anno in cui maturano le provvigioni, non data fattura),
   per mandante, non ridotto per frazioni d'anno. Valori ufficiali 2025 (mono 45.085 / pluri 30.057) e
   2026 (mono 45.717 / pluri 30.478); anni nuovi da inserire in "I miei dati". Oltre il massimale niente
   Enasarco: dicitura in fattura (parziale/raggiunto), XML senza RT04 se 0. Avanzamento nei Riepiloghi.
   Note di credito tengono l'anno della fattura. RICERCA (🔍 in alto): fatture, note, provvigioni, mandanti,
-  clienti; più parole, importi e date. Non gestito: minimale contributivo.
+  clienti; più parole, importi e date.
 - v0.5: SCADENZE Enasarco (trimestrali: 20/5, 20/8, 20/11, 20/2) e FIRR (31/3 anno dopo) per mandante, importi
   stimati dalle fatture (meno note di credito; FIRR sulle provvigioni maturate), spunta "Verificato" su inEnasarco,
   scadenze vicine/scadute nella pagina iniziale, file calendario .ics (promemoria 5 giorni dopo la scadenza).
@@ -50,12 +55,13 @@ Copyright Vincenzo Muià – file LICENSE.
 ## Da verificare col commercialista
 - Testi delle diciture; bollo ed Enasarco con mandanti estere; causale ritenuta (Q mono / R pluri).
 - Note di credito: numerazione separata NC (ok?), bollo sulle note senza IVA.
+- Minimale: integrazione divisa a metà agente/mandante e calcolo per trimestri.
 
 ## Da fare – Vincenzo
 - 21/12: app installata e in uso con i dati reali (dati di esempio cancellati).
 1. Fare spesso la copia di sicurezza (Altro → Crea copia) e salvarla sul Drive personale.
 2. Far controllare al commercialista la prima fattura vera (PDF + XML) e le diciture, prima di inviarla.
-3. Da gennaio 2027: inserire il massimale Enasarco 2027 in "I miei dati" quando pubblicato.
+3. Da gennaio 2027: inserire massimale e minimale Enasarco 2027 in "I miei dati" quando pubblicato.
 4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.
 
 ## Da fare – Claude (dopo ok)

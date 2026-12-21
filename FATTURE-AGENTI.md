@@ -1,0 +1,41 @@
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026)
+
+Progetto indipendente di Vincenzo Muià, per uso personale.
+Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
+Copyright Vincenzo Muià – file LICENSE.
+
+## Dove sta
+- Repository pubblico: GitHub GecomV/fatture-agenti (solo il programma). Questa scheda è qui.
+- ATTENZIONE: il repository è pubblico. Qui niente dati personali, email, clienti o note riservate.
+- Copie di sicurezza dei dati: nel Google Drive personale di Vincenzo (mai nel repository).
+
+## Decisioni
+- Uso personale. Deve funzionare su PC, tablet e telefono.
+- App in un solo file (index.html), dati nel browser del dispositivo; passaggio tra dispositivi con la copia .json.
+- Invio automatico SdI: previsto, per ora no (XML da caricare a mano o al commercialista).
+- Provvigioni: accordi per mandante (percentuali con nome e note) + sempre possibile l'importo a mano.
+- Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
+- 21/12: repository PUBBLICO + GitHub Pages gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
+
+## Stato – versione 0.2.0 (21/12/2026)
+- Mandanti con accordi provvigionali, note contratto, trattamento IVA, ritenuta sì/no, Enasarco sì/no.
+- Clienti. Provvigioni: accordo / % libera / importo a mano; controllo estratto conto; import CSV.
+- Regime agente: ordinario, forfettario, minimi; ritenuta sì/no.
+- Fatture: numerazione annuale, diciture salvate con la fattura, PDF in 3 modelli (colore, logo, dettaglio
+  provvigioni, IBAN, scadenza, contatti, piè di pagina) con anteprima; XML FatturaPA; pagata/scaduta; annullamento.
+- XML valido per lo schema ufficiale FatturaPA 1.2.2 in tutti i casi provati.
+- Riepiloghi annui (Enasarco, FIRR stimato, ritenute, incassato) + CSV. Copia/ripristino, dati di esempio, Aiuto.
+- Prova automatica: tests/prova.js.
+
+## Da verificare col commercialista
+- Testi delle diciture; bollo ed Enasarco con mandanti estere; causale ritenuta (Q mono / R pluri).
+
+## Da fare – Vincenzo
+1. Provare la v0.2 sul PC con i dati di esempio; dire cosa cambiare.
+2. Far controllare al commercialista una fattura di prova (PDF + XML) e le diciture.
+3. Massimale Enasarco dell'anno in "I miei dati" (se serve).
+4. Aprire l'indirizzo dell'app sul telefono e installarla ("Aggiungi a schermata Home").
+
+## Da fare – Claude (dopo ok)
+- Nota di credito; scadenzario Enasarco/FIRR; ricerca.
+- Invio automatico SdI tramite intermediario – quando deciso.

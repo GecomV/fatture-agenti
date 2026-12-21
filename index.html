@@ -24,7 +24,8 @@ header .marchio{background:#fff;border-radius:8px;padding:3px 6px;display:flex;a
 header .marchio img{height:30px;display:block}
 header .cerca{color:#fff;text-decoration:none;font-size:20px;background:rgba(255,255,255,.12);border-radius:8px;padding:4px 9px;margin-left:8px}
 header .anno+.cerca{margin-left:12px}
-@media (max-width:760px){header .cerca{margin-left:auto}}
+@media (max-width:760px){header .cerca{margin-left:auto} header .nuvola+.cerca{margin-left:8px}}
+header .nuvola{white-space:nowrap}
 mark{background:#f3e3bd;color:inherit;padding:0 1px;border-radius:2px}
 h2{color:var(--blu)}
 .kpi .card{border-top:3px solid var(--oro)}
@@ -149,6 +150,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
   <span class="marchio"><img src="logo-gecom.png" alt=""></span>
   <h1>Fatture Agenti</h1>
   <span class="anno" id="hdrInfo"></span>
+  <a href="#altro" class="cerca nuvola" id="hdrDrive" title="Google Drive" aria-label="Google Drive" style="display:none"></a>
   <a href="#cerca" class="cerca" title="Cerca" aria-label="Cerca">🔍</a>
 </header>
 <div class="wrap">
@@ -173,7 +175,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.8.0';
+const VERSIONE = '0.9.0';
 
 const DEFAULT = {
   impostazioni: {
@@ -232,10 +234,12 @@ function unisci(d){
   Object.assign(r.meta, d.meta||{});
   return r;
 }
-function salva(){
+function salva(daDrive){
   if(bloccoSalva) return;
+  if(!daDrive) S.meta.modificato=new Date().toISOString();
   try{ localStorage.setItem(CHIAVE, JSON.stringify(S)); }
   catch(e){ alert('Impossibile salvare: '+e.message); }
+  if(!daDrive && typeof driveModificato==='function') driveModificato();
 }
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 
@@ -447,8 +451,10 @@ function home(){
   if(imp.massimaleSi!==false && massimaleDi(an).fonte==='stimato') avvisi+=`<div class="avviso">Il massimale Enasarco ${an} non è ancora inserito: per ora uso quello del ${massimaleDi(an).da}. Quando Enasarco lo pubblica (di solito a inizio anno) scrivilo in <a href="#impostazioni">I miei dati</a>.</div>`;
   const ub = S.meta.ultimoBackup;
   const giorni = ub ? Math.floor((Date.now()-new Date(ub))/864e5) : null;
-  if(S.provvigioni.length+S.fatture.length>0 && (giorni===null || giorni>=7))
-    avvisi+=`<div class="avviso">${giorni===null?'Non hai ancora fatto una copia di sicurezza.':'Ultima copia di sicurezza: '+giorni+' giorni fa.'} I dati sono solo su questo dispositivo. <a href="#altro">Fai la copia su Google Drive</a></div>`;
+  const gSync = SY.ultimoSync ? Math.floor((Date.now()-new Date(SY.ultimoSync))/864e5) : null;
+  if(SY.attivo){ if(gSync===null || gSync>=2 || driveStato==='accedi' || driveStato==='errore') avvisi+=`<div class="avviso">Google Drive non è allineato${gSync!==null?' da '+gSync+' giorni':''}. <a href="#altro">Controlla</a></div>`; }
+  else if(S.provvigioni.length+S.fatture.length>0 && (giorni===null || giorni>=7))
+    avvisi+=`<div class="avviso">${giorni===null?'Non hai ancora fatto una copia di sicurezza.':'Ultima copia di sicurezza: '+giorni+' giorni fa.'} I dati sono solo su questo dispositivo. <a href="#altro">Collega Google Drive</a> per salvarli da soli.</div>`;
   const imponAnno = fattAnno.reduce((s,f)=>s+segno(f)*f.calc.provv,0);
   const forf = imp.regime==='forfettario' ? `<div class="card"><div class="l">Limite forfettario ${an}</div><div class="v">${eur(imponAnno)}</div><div class="muted">su 85.000 € (${pc(imponAnno/850)})</div></div>`:'';
   return `<h2>Buongiorno${imp.nome?', '+esc(imp.nome):''}</h2>${avvisi}
@@ -1183,12 +1189,162 @@ function esportaCsvAnno(){
   scarica(`fatture-${annoSel}.csv`,'\ufeff'+t.join('\r\n'),'text/csv');
 }
 
+/* ---------- GOOGLE DRIVE: salvataggio e lettura automatici ---------- */
+// Un file "fatture-agenti-dati.json" nella cartella "Fatture Agenti" del Drive personale + una copia al giorno
+// (ultime 30). Permesso Google "drive.file": l'app vede solo i file che ha creato lei.
+// L'ID client OAuth NON è una chiave segreta: identifica l'app presso Google (origine consentita: gecomv.github.io).
+const GOOGLE_CLIENT_ID = '';
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file', DAPI='https://www.googleapis.com/drive/v3', DUP='https://www.googleapis.com/upload/drive/v3';
+const CHIAVE_SYNC=CHIAVE+'-drive', NOME_DATI='fatture-agenti-dati.json', NOME_CARTELLA='Fatture Agenti';
+let SY=(()=>{ try{ return JSON.parse(localStorage.getItem(CHIAVE_SYNC))||{}; }catch(e){ return {}; } })();
+let driveAlTocco=false, driveTok=null, driveTokScad=0, driveTimer=null, driveInCorso=false, driveStato='', driveErrore='', driveDiNuovo=false;
+const salvaSY=()=>localStorage.setItem(CHIAVE_SYNC, JSON.stringify(SY));
+const clientId=()=>GOOGLE_CLIENT_ID||SY.clientId||'';
+function driveIcona(){
+  const a=document.getElementById('hdrDrive'); if(!a) return;
+  if(!SY.attivo){ a.style.display='none'; return; }
+  a.style.display='';
+  const t={ok:['☁️','Dati salvati su Google Drive'],attesa:['🔄','Salvataggio su Google Drive in corso'],offline:['📴','Senza internet: salvo su Drive appena torna la linea'],accedi:['⚠️','Tocca per ricollegare Google Drive'],errore:['⚠️','Problema con Google Drive: tocca per i dettagli']}[driveStato]||['☁️','Google Drive'];
+  a.textContent=t[0]; a.title=t[1];
+}
+function caricaGis(){
+  return new Promise((ok,ko)=>{ if(window.google&&google.accounts&&google.accounts.oauth2) return ok();
+    const x=document.createElement('script'); x.src='https://accounts.google.com/gsi/client'; x.onload=()=>ok(); x.onerror=()=>ko(new Error('Google non raggiungibile')); document.head.appendChild(x); });
+}
+// Chiede a Google il permesso (la prima volta con la finestra di consenso, poi in silenzio se possibile)
+async function driveToken(interattivo){
+  if(driveTok && Date.now()<driveTokScad-60000) return driveTok;
+  const tk=JSON.parse(localStorage.getItem(CHIAVE_SYNC+'-tok')||'null'); if(tk && Date.now()<tk.scad-60000){ driveTok=tk.t; driveTokScad=tk.scad; return driveTok; }
+  if(!clientId()) throw new Error('manca ID client Google');
+  await caricaGis();
+  return new Promise((ok,ko)=>{
+    const c=google.accounts.oauth2.initTokenClient({client_id:clientId(), scope:DRIVE_SCOPE, hint:SY.email||undefined,
+      callback:r=>{ if(r.error) return ko(new Error(r.error)); driveTok=r.access_token; driveTokScad=Date.now()+(Number(r.expires_in)||3600)*1000;
+        localStorage.setItem(CHIAVE_SYNC+'-tok',JSON.stringify({t:driveTok,scad:driveTokScad})); ok(driveTok); },
+      error_callback:e=>ko(new Error((e&&e.type)||'accesso non riuscito'))});
+    c.requestAccessToken({prompt: interattivo&&!SY.consenso ? 'consent' : ''});
+  });
+}
+async function dfetch(url, opt={}){
+  const t=await driveToken(false);
+  const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+t}});
+  if(r.status===401){ driveTok=null; localStorage.removeItem(CHIAVE_SYNC+'-tok'); const e=new Error('accesso scaduto'); e.accedi=true; throw e; }
+  if(!r.ok) throw new Error('Drive '+r.status+' '+(await r.text()).slice(0,150));
+  return r;
+}
+const q=encodeURIComponent;
+async function driveCerca(nome, padre, cartella){
+  const cond=[`name='${nome.replace(/'/g,"\\'")}'`,'trashed=false'];
+  if(padre) cond.push(`'${padre}' in parents`); if(cartella) cond.push("mimeType='application/vnd.google-apps.folder'");
+  const r=await (await dfetch(`${DAPI}/files?q=${q(cond.join(' and '))}&fields=${q('files(id,name,version,modifiedTime)')}&orderBy=modifiedTime desc`)).json();
+  return r.files||[];
+}
+async function driveCartella(){
+  if(SY.cartellaId) return SY.cartellaId;
+  const f=await driveCerca(NOME_CARTELLA,null,true);
+  SY.cartellaId = f.length ? f[0].id : (await (await dfetch(`${DAPI}/files?fields=id`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:NOME_CARTELLA,mimeType:'application/vnd.google-apps.folder'})})).json()).id;
+  salvaSY(); return SY.cartellaId;
+}
+async function driveMeta(){
+  if(SY.fileId){ try{ return await (await dfetch(`${DAPI}/files/${SY.fileId}?fields=${q('id,version,modifiedTime,trashed')}`)).json(); }catch(e){ if(e.accedi) throw e; } }
+  const f=await driveCerca(NOME_DATI, await driveCartella()); if(!f.length) return null;
+  SY.fileId=f[0].id; salvaSY(); return f[0];
+}
+async function driveScrivi(dati, nome, id){
+  const corpo=JSON.stringify({app:'Fatture Agenti',versione:VERSIONE,dati});
+  if(id) return (await dfetch(`${DUP}/files/${id}?uploadType=media&fields=${q('id,version,modifiedTime')}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:corpo})).json();
+  const b='fa'+Date.now(), meta={name:nome,parents:[await driveCartella()],mimeType:'application/json'};
+  return (await dfetch(`${DUP}/files?uploadType=multipart&fields=${q('id,version,modifiedTime')}`,{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},
+    body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${corpo}\r\n--${b}--`})).json();
+}
+async function driveLeggi(id){ const d=await (await dfetch(`${DAPI}/files/${id}?alt=media`)).json(); return d.dati||d; }
+async function driveCopiaGiorno(){
+  if(SY.copiaGiorno===oggi()) return;
+  await driveScrivi(S, `fatture-agenti-copia-${oggi()}.json`);
+  SY.copiaGiorno=oggi(); salvaSY();
+  const cond=["name contains 'fatture-agenti-copia-'",'trashed=false',`'${await driveCartella()}' in parents`];
+  const l=(await (await dfetch(`${DAPI}/files?q=${q(cond.join(' and '))}&fields=${q('files(id,name)')}&pageSize=200`)).json()).files||[];
+  for(const f of l.sort((a,b)=>b.name.localeCompare(a.name)).slice(30)) await dfetch(`${DAPI}/files/${f.id}`,{method:'DELETE'}).catch(()=>{});
+}
+const conDati=d=>!!(d && ((d.fatture||[]).length||(d.provvigioni||[]).length||(d.mandanti||[]).length));
+function driveUsa(dati){ S=unisci(dati); salva(true); if(!$('#modal')) vai(); }
+// Il cuore: confronta questo dispositivo con Drive e allinea
+async function sincronizza(){
+  if(!SY.attivo || bloccoSalva) return;
+  if(driveInCorso){ driveDiNuovo=true; return; }
+  if(!navigator.onLine){ driveStato='offline'; driveIcona(); return; }
+  driveInCorso=true; driveStato='attesa'; driveIcona();
+  try{
+    const m=await driveMeta();
+    if(!m){ const r=await driveScrivi(S, NOME_DATI); SY.fileId=r.id; SY.version=r.version; SY.sporco=false; }
+    else if(String(m.version)===String(SY.version)){
+      if(SY.sporco){ SY.sporco=false; salvaSY(); const r=await driveScrivi(S,null,m.id); SY.version=r.version; }
+    } else { // su Drive c'è una versione diversa (altro dispositivo o primo collegamento)
+      const remoti=await driveLeggi(m.id);
+      if(!SY.sporco || !conDati(S)) { driveUsa(remoti); SY.version=m.version; SY.sporco=false; }
+      else if(!conDati(remoti)) { const r=await driveScrivi(S,null,m.id); SY.version=r.version; SY.sporco=false; }
+      else {
+        const qui=S.meta.modificato?new Date(S.meta.modificato).toLocaleString('it-IT'):'?', la=remoti.meta&&remoti.meta.modificato?new Date(remoti.meta.modificato).toLocaleString('it-IT'):'?';
+        const tieniQui=confirm(`Ci sono modifiche sia su questo dispositivo (ultima: ${qui}) sia su Google Drive da un altro dispositivo (ultima: ${la}).\n\nOK = tengo i dati di QUESTO dispositivo\nAnnulla = uso i dati di GOOGLE DRIVE\n\nIn entrambi i casi l'altra versione resta salvata come copia nella cartella "Fatture Agenti" del Drive.`);
+        if(tieniQui){ await driveScrivi(remoti, `fatture-agenti-conflitto-drive-${oggi()}.json`); const r=await driveScrivi(S,null,m.id); SY.version=r.version; }
+        else { await driveScrivi(S, `fatture-agenti-conflitto-dispositivo-${oggi()}.json`); driveUsa(remoti); SY.version=m.version; }
+        SY.sporco=false;
+      }
+    }
+    SY.ultimoSync=new Date().toISOString(); salvaSY();
+    await driveCopiaGiorno().catch(()=>{});
+    driveStato='ok'; driveErrore='';
+  }catch(e){ driveErrore=e.message; driveStato = e.accedi||/manca|popup|accesso|interaction|consent/i.test(e.message) ? 'accedi' : (navigator.onLine?'errore':'offline');
+    // Google apre la sua finestra solo dopo un tocco: riprovo al prossimo tocco sullo schermo
+    if(driveStato==='accedi' && !driveAlTocco){ driveAlTocco=true; document.addEventListener('pointerdown',()=>{ driveAlTocco=false; sincronizza(); },{once:true,capture:true}); } }
+  finally{ driveInCorso=false; driveIcona(); if(location.hash==='#altro' && !$('#modal')) vai(); if(driveDiNuovo){ driveDiNuovo=false; sincronizza(); } }
+}
+function driveModificato(){
+  if(!SY.attivo) return;
+  SY.sporco=true; salvaSY();
+  clearTimeout(driveTimer); driveTimer=setTimeout(sincronizza, 3000);
+}
+async function driveCollega(){
+  const id=(document.getElementById('gcid')||{}).value; if(id!==undefined && id.trim()){ SY.clientId=id.trim(); salvaSY(); }
+  if(!clientId()) return alert('Manca l\'ID client Google (vedi le istruzioni qui sotto).');
+  try{ driveTok=null; localStorage.removeItem(CHIAVE_SYNC+'-tok'); await driveToken(true); }catch(e){ return alert('Collegamento non riuscito: '+e.message); }
+  const primo=!SY.attivo;
+  SY.attivo=true; SY.consenso=true; if(primo){ SY.sporco=conDati(S); delete SY.version; } salvaSY();
+  await sincronizza(); vai();
+  if(driveStato==='ok') alert(primo?'Google Drive collegato: da ora i dati si salvano e si leggono da soli.':'Google Drive ricollegato.');
+  else alert('Problema: '+driveErrore);
+}
+function driveScollega(){
+  if(!confirm('Scollegare Google Drive da questo dispositivo? I dati restano sia qui sia su Drive, ma non si allineano più da soli.')) return;
+  SY={clientId:SY.clientId}; salvaSY(); driveTok=null; localStorage.removeItem(CHIAVE_SYNC+'-tok'); driveStato=''; driveIcona(); vai();
+}
+function boxDrive(){
+  const att=SY.attivo, quando=SY.ultimoSync?new Date(SY.ultimoSync).toLocaleString('it-IT'):'mai';
+  const stato={ok:'✔ Tutto salvato su Drive',attesa:'Salvataggio in corso…',offline:'Senza internet: salvo appena torna la linea',accedi:'Serve ricollegarsi a Google (tocca "Ricollega")',errore:'Problema: '+esc(driveErrore)}[driveStato]||'';
+  return `<div class="card"><h3 style="margin-top:0">☁️ Google Drive automatico</h3>
+  ${att?`<p><b>Collegato.</b> Ogni modifica si salva da sola su Google Drive (cartella "${NOME_CARTELLA}"), e all'apertura l'app prende i dati più recenti. Ogni giorno resta anche una copia (ultime 30).</p>
+   <p class="muted">${stato?stato+' · ':''}ultimo allineamento: ${quando}</p>
+   <div class="btns"><button class="btn" onclick="sincronizza()">🔄 Allinea adesso</button>${driveStato==='accedi'||driveStato==='errore'?'<button class="btn" onclick="driveCollega()">🔑 Ricollega</button>':''}<button class="btn sec" onclick="driveScollega()">Scollega</button></div>`
+  :`<p>Collega Google Drive e non dovrai più fare copie a mano: i dati si salvano e si leggono da soli, su tutti i tuoi dispositivi.</p>
+   ${GOOGLE_CLIENT_ID?'':`<label>ID client Google (una volta sola)</label><input id="gcid" value="${esc(SY.clientId||'')}" placeholder="…apps.googleusercontent.com">`}
+   <div class="btns"><button class="btn" onclick="driveCollega()">☁️ Collega Google Drive</button></div>`}</div>`;
+}
+function driveAvvio(){
+  driveIcona();
+  if(!SY.attivo) return;
+  sincronizza();
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') sincronizza(); });
+  window.addEventListener('online', sincronizza);
+  window.addEventListener('offline',()=>{ driveStato='offline'; driveIcona(); });
+}
+
 /* ---------- ALTRO: backup, impostazioni, aiuto ---------- */
 function altro(){
   const ub=S.meta.ultimoBackup;
   return `<h2>Altro</h2>
   <div class="btns"><a class="btn sec" href="#scadenze">📅 Scadenze Enasarco e FIRR</a><a class="btn sec" href="#impostazioni">👤 I miei dati e regole di calcolo</a><a class="btn sec" href="#aspetto">🎨 Aspetto della fattura (PDF)</a><a class="btn sec" href="#diciture">📜 Diciture di legge</a><a class="btn sec" href="#clienti">👥 Clienti</a><a class="btn sec" href="#aiuto">❓ Aiuto</a></div>
-  <div class="card"><h3 style="margin-top:0">Copia di sicurezza (Google Drive)</h3>
+  ${boxDrive()}
+  <div class="card"><h3 style="margin-top:0">Copia di sicurezza ${SY.attivo?'a mano (facoltativa)':'(Google Drive)'}</h3>
   <p>I dati stanno <b>solo su questo dispositivo</b>. Se cancelli i dati del browser o perdi il telefono, li perdi. Fai spesso una copia e salvala su Google Drive.</p>
   <p class="muted">Ultima copia: ${ub?new Date(ub).toLocaleString('it-IT'):'mai'}</p>
   <div class="btns"><button class="btn" onclick="backup()">💾 Crea copia di sicurezza</button><button class="btn sec" onclick="document.getElementById('fileRipr').click()">📂 Carica una copia (ripristina)</button></div>
@@ -1220,9 +1376,11 @@ function ripristina(file){
     S=unisci(dati); salva(); location.hash='#home'; vai(); alert('Copia caricata.');
   });
 }
-function cancellaTutto(){ if(!confirm('Cancellare TUTTI i dati da questo dispositivo?'))return; if(!confirm('Sicuro? Senza una copia di sicurezza non si possono recuperare.'))return; S=structuredClone(DEFAULT); ridisegna(); }
+function staccaDrivePerProva(){ if(SY.attivo){ SY.attivo=false; salvaSY(); driveIcona(); alert('Ho scollegato Google Drive da questo dispositivo, così i dati su Drive restano intatti. Per tornare ai tuoi dati: Altro → Collega Google Drive.'); } }
+function cancellaTutto(){ if(!confirm('Cancellare TUTTI i dati da questo dispositivo?'+(SY.attivo?' (Google Drive verrà scollegato: lì i dati restano)':'')))return; if(!confirm('Sicuro? Senza una copia di sicurezza non si possono recuperare.'))return; staccaDrivePerProva(); S=structuredClone(DEFAULT); ridisegna(); }
 function caricaDemo(){
   if((S.fatture.length||S.provvigioni.length) && !confirm('Sostituire i dati attuali con dati di esempio?')) return;
+  staccaDrivePerProva();
   S=structuredClone(DEFAULT);
   Object.assign(S.impostazioni,{nome:'Mario',cognome:'Esempio',piva:'01234567890',cf:'SMPMRA80A01H501U',indirizzo:'Via di Prova 1',cap:'00100',comune:'Roma',provincia:'RM',email:'mario@esempio.it',iban:'IT60X0542811101000000123456',banca:'Banca di Esempio'});
   const m1={id:uid(),nome:'Alfa Forniture Srl',piva:'09876543210',indirizzo:'Via Uno 10',cap:'20100',comune:'Milano',provincia:'MI',nazione:'IT',codDest:'ABC1234',percentuale:8,
@@ -1492,6 +1650,7 @@ function aiuto(){
    ['Ho sbagliato una fattura, cosa faccio?','Se NON l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI, apri la fattura e premi "Nota di credito": storno totale (e poi rifai la fattura giusta) oppure parziale.'],
    ['Come funziona la nota di credito?','Apri la fattura e premi "Nota di credito". Totale: annulla tutta la fattura (o quello che resta) e, se vuoi, rimette le provvigioni "da fatturare" per rifare la fattura giusta. Parziale: scrivi l\'imponibile da stornare (es. provvigione di un ordine annullato); IVA, ritenuta ed Enasarco si ricalcolano con le stesse percentuali della fattura. Le note hanno una numerazione propria (NC1/2026, NC2/2026…), PDF e file XML (tipo TD04, collegato alla fattura). Nei riepiloghi gli importi vengono sottratti. Fai verificare al commercialista le prime note.'],
    ['Come cerco qualcosa?','Tocca la lente 🔍 in alto a destra e scrivi: nome di un cliente o di una mandante, numero di fattura o di ordine, un importo (es. 248,00) o una data (es. 20/02/2026). Con più parole trovi solo ciò che le contiene tutte. Tocca un risultato per aprirlo.'],
+   ['Come funziona il salvataggio su Google Drive?','In <b>Altro → Google Drive automatico</b> premi "Collega Google Drive" e accetta con il tuo account Google (una volta per dispositivo). Da quel momento ogni modifica si salva da sola nel file "fatture-agenti-dati.json" della cartella "Fatture Agenti" del tuo Drive, e quando apri l\'app su un altro dispositivo collegato trovi i dati aggiornati. Ogni giorno resta anche una copia (ultime 30). L\'icona in alto dice lo stato: ☁️ tutto salvato, 🔄 salvataggio in corso, 📴 senza internet (salva appena torna la linea), ⚠️ tocca lo schermo o "Ricollega" in Altro. Se modifichi gli stessi dati su due dispositivi senza internet, l\'app ti chiede quali tenere e salva l\'altra versione come copia. L\'app vede solo i file che ha creato lei, non il resto del tuo Drive.'],
    ['Come invio la fattura allo SdI?','Apri la fattura e premi <b>📤 Invia allo SdI</b>: la guida ti fa scaricare il file XML e aprire il portale gratuito "Fatture e Corrispettivi" dell\'Agenzia delle Entrate (entri con SPID), dove carichi il file. Poi premi "Ho inviato il file". Quando sul portale vedi l\'esito, segnalo nella fattura (Consegnata, Messa a disposizione o Scartata) oppure scarica la ricevuta .xml e caricala con <b>📥 Carica ricevute SdI</b> nella pagina Fatture. Una fattura va inviata entro 12 giorni dalla sua data: la pagina iniziale ti ricorda quelle da inviare. L\'invio automatico con un intermediario arriverà più avanti.'],
    ['La fattura è stata scartata: cosa faccio?','Per il Fisco una fattura scartata non è emessa. Leggi il motivo (codice errore) nella ricevuta, correggi i dati sbagliati (tuoi o della mandante), apri la fattura e premi <b>🔄 Prepara nuovo invio</b>: aggiorno i dati e creo un file con nome nuovo. Reinviala entro 5 giorni dallo scarto, con lo stesso numero e la stessa data. "Messa a disposizione" invece non è un errore: la fattura è emessa e la mandante la trova nella sua area riservata; avvisala.'],
    ['Cos\'è il minimale Enasarco?','È il contributo minimo annuo per ogni mandante (tua quota + quota mandante): per il 2026 1.026 € se sei monomandatario, 515 € se sei plurimandatario. Se in un anno, con una mandante, hai maturato provvigioni ma i contributi restano sotto il minimale, la mandante versa la differenza insieme al 4° trimestre (entro il 20 febbraio dell\'anno dopo) e può trattenerti la tua metà. Se in quell\'anno non hai maturato provvigioni, il minimale non è dovuto. Se il mandato è iniziato o finito durante l\'anno, scrivi le date nella scheda della mandante: il minimale si riduce per trimestri. Lo vedi in <b>Scadenze</b> ("Integrazione al minimale") e nei <b>Riepiloghi</b>. Non cambia le fatture. I valori dei nuovi anni si inseriscono in Altro → I miei dati.'],
@@ -1508,6 +1667,7 @@ function aiuto(){
 /* ---------- avvio ---------- */
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 vai();
+driveAvvio();
 </script>
 </body>
 </html>

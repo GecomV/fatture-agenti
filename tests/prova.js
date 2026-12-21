@@ -81,5 +81,9 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
  console.log('riapertura', nPrima, nDopo, dialoghi.length?dialoghi:'');
  if(nPrima!==nDopo||!nDopo||dialoghi.length) { console.log('ERRORE riapertura con dati salvati'); process.exit(1); }
  for(const p of ['home','provvigioni','fatture','mandanti','clienti','riepiloghi','altro','impostazioni','aiuto','aspetto','diciture','scadenze']){ await pg.goto(U+'#'+p); }
- console.log(errs.length?'ERRORI: '+errs.join(' / '):'Nessun errore'); await b.close(); process.exit(errs.length?1:0);
+ await b.close();
+ const dr=await require('./drive.js')(chromium); console.log('drive', JSON.stringify(dr.r));
+ const atteso=['ok',true,true,'ok',true,true,true,true,true,true,true,true,true,'☁️'];
+ if(JSON.stringify(dr.r)!==JSON.stringify(atteso)) errs.push('drive: atteso '+JSON.stringify(atteso)); errs.push(...dr.errs);
+ console.log(errs.length?'ERRORI: '+errs.join(' / '):'Nessun errore'); process.exit(errs.length?1:0);
 })();

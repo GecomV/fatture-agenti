@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.8.0)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.9.0)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -13,12 +13,20 @@ Copyright Vincenzo Muià – file LICENSE.
 ## Decisioni
 - Uso personale. Deve funzionare su PC, tablet e telefono.
 - App in un solo file (index.html), dati nel browser del dispositivo; passaggio tra dispositivi con la copia .json.
+- 21/12: dati sincronizzati da soli su Google Drive personale (scelta di Vincenzo, no APK).
 - Invio SdI: 21/12 scelto il portale gratuito con SPID (v0.8); intermediario a pagamento più avanti.
 - Provvigioni: accordi per mandante (percentuali con nome e note) + sempre possibile l'importo a mano.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.8.0 (21/12/2026)
+## Stato – versione 0.9.0 (21/12/2026)
+- v0.9: GOOGLE DRIVE AUTOMATICO (solo web app, niente APK, niente Supabase). Accesso Google (Google Identity
+  Services, permesso drive.file); file "fatture-agenti-dati.json" nella cartella "Fatture Agenti" + copia al
+  giorno (ultime 30). Salva 3 s dopo ogni modifica, legge all'apertura/al ritorno nell'app/al ritorno della linea.
+  Conflitto tra dispositivi: chiede quale tenere e salva l'altra come copia "conflitto". Dati di esempio /
+  cancella tutto scollegano Drive. Icona stato in alto. Senza tocco Google non apre la finestra: dopo 1 ora
+  di inattività l'allineamento riparte al primo tocco. Prova con Drive finto: tests/drive.js (da prova.js).
+  MANCA l'ID client Google (GOOGLE_CLIENT_ID in index.html): finché manca si incolla nell'app.
 - v0.8: INVIO SdI tramite portale gratuito "Fatture e Corrispettivi" (SPID): guida passo passo (scarica XML,
   apri portale, segna inviata), stati per documento (da inviare / inviata / consegnata / messa a disposizione /
   scartata), lettura ricevute .xml (RC, MC, AT, NS), scarto -> "Prepara nuovo invio" (aggiorna anagrafiche,
@@ -70,7 +78,7 @@ Copyright Vincenzo Muià – file LICENSE.
 
 ## Da fare – Vincenzo
 - 21/12: app installata e in uso con i dati reali (dati di esempio cancellati).
-1. Fare spesso la copia di sicurezza (Altro → Crea copia) e salvarla sul Drive personale.
+1. Creare l'ID client Google (Google Cloud, origine https://gecomv.github.io) e collegare Drive su ogni dispositivo.
 2. Far controllare al commercialista la prima fattura vera (PDF + XML) e le diciture, prima di inviarla.
 3. Da gennaio 2027: inserire massimale e minimale Enasarco 2027 in "I miei dati" quando pubblicato.
 4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.

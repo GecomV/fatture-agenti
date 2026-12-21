@@ -173,7 +173,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.7.1';
+const VERSIONE = '0.7.2';
 
 const DEFAULT = {
   impostazioni: {
@@ -1394,7 +1394,7 @@ function aiuto(){
 }
 
 /* ---------- avvio ---------- */
-if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 vai();
 </script>
 </body>

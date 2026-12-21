@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.7.1)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.7.2)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -18,7 +18,9 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.7.1 (21/12/2026)
+## Stato – versione 0.7.2 (21/12/2026)
+- v0.7.2: l'app installata (apre index.html) restava alla versione vecchia per la memoria del browser:
+  il service worker ora chiede sempre al server (cache no-cache) e si aggiorna a ogni apertura.
 - v0.7.1: CORRETTO errore all'apertura con dati salvati ("Cannot access 'num' before initialization", nato in
   v0.6.0). Ora, se i dati non si leggono, l'app NON salva sopra (copia in "...-copia-errore"). Nuova prova:
   riapertura dell'app con dati salvati nel formato vecchio.

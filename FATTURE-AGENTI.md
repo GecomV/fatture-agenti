@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.9.0)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.9.1)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -26,7 +26,7 @@ Copyright Vincenzo Muià – file LICENSE.
   Conflitto tra dispositivi: chiede quale tenere e salva l'altra come copia "conflitto". Dati di esempio /
   cancella tutto scollegano Drive. Icona stato in alto. Senza tocco Google non apre la finestra: dopo 1 ora
   di inattività l'allineamento riparte al primo tocco. Prova con Drive finto: tests/drive.js (da prova.js).
-  MANCA l'ID client Google (GOOGLE_CLIENT_ID in index.html): finché manca si incolla nell'app.
+  v0.9.1: ID client Google inserito (progetto Google Cloud "fatture-agenti", app pubblicata, origine gecomv.github.io).
 - v0.8: INVIO SdI tramite portale gratuito "Fatture e Corrispettivi" (SPID): guida passo passo (scarica XML,
   apri portale, segna inviata), stati per documento (da inviare / inviata / consegnata / messa a disposizione /
   scartata), lettura ricevute .xml (RC, MC, AT, NS), scarto -> "Prepara nuovo invio" (aggiorna anagrafiche,
@@ -78,7 +78,7 @@ Copyright Vincenzo Muià – file LICENSE.
 
 ## Da fare – Vincenzo
 - 21/12: app installata e in uso con i dati reali (dati di esempio cancellati).
-1. Creare l'ID client Google (Google Cloud, origine https://gecomv.github.io) e collegare Drive su ogni dispositivo.
+1. Collegare Google Drive su ogni dispositivo (prima quello con i dati).
 2. Far controllare al commercialista la prima fattura vera (PDF + XML) e le diciture, prima di inviarla.
 3. Da gennaio 2027: inserire massimale e minimale Enasarco 2027 in "I miei dati" quando pubblicato.
 4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.

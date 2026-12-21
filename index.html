@@ -175,7 +175,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.9.0';
+const VERSIONE = '0.9.1';
 
 const DEFAULT = {
   impostazioni: {
@@ -1193,7 +1193,7 @@ function esportaCsvAnno(){
 // Un file "fatture-agenti-dati.json" nella cartella "Fatture Agenti" del Drive personale + una copia al giorno
 // (ultime 30). Permesso Google "drive.file": l'app vede solo i file che ha creato lei.
 // L'ID client OAuth NON è una chiave segreta: identifica l'app presso Google (origine consentita: gecomv.github.io).
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '388499784013-3jjp9ktue1lepn6403hf6qe63e3ajbvn.apps.googleusercontent.com';
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file', DAPI='https://www.googleapis.com/drive/v3', DUP='https://www.googleapis.com/upload/drive/v3';
 const CHIAVE_SYNC=CHIAVE+'-drive', NOME_DATI='fatture-agenti-dati.json', NOME_CARTELLA='Fatture Agenti';
 let SY=(()=>{ try{ return JSON.parse(localStorage.getItem(CHIAVE_SYNC))||{}; }catch(e){ return {}; } })();

@@ -33,7 +33,7 @@ module.exports=async function(chromium){
    await ctx.route('https://accounts.google.com/**',r=>r.fulfill({status:200,contentType:'text/javascript',body:GIS}));
    await ctx.route('https://www.googleapis.com/**',drive);
    await pg.goto(U); return pg; };
- const collega=pg=>pg.evaluate(async()=>{ location.hash='#altro'; await new Promise(r=>setTimeout(r,50)); document.getElementById('gcid').value='prova.apps.googleusercontent.com'; await driveCollega(); return {st:driveStato,err:driveErrore,n:S.fatture.length+S.mandanti.length}; });
+ const collega=pg=>pg.evaluate(async()=>{ location.hash='#altro'; await new Promise(r=>setTimeout(r,50)); const g=document.getElementById('gcid'); if(g) g.value='prova.apps.googleusercontent.com'; await driveCollega(); return {st:driveStato,err:driveErrore,n:S.fatture.length+S.mandanti.length}; });
  const A=await disp();
  await A.goto(U+'#altro'); await A.click('text=Carica dati di esempio');
  const nA=await A.evaluate(()=>S.mandanti.length);

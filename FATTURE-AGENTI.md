@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.3.1)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.4.0)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -18,7 +18,11 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.3.1 (21/12/2026)
+## Stato – versione 0.4.0 (21/12/2026)
+- v0.4: NOTA DI CREDITO (TD04) da una fattura: storno totale (anche del residuo, con opzione di rimettere le
+  provvigioni "da fatturare") o parziale (imponibile a scelta; IVA, ritenuta, Enasarco con le percentuali della
+  fattura). Numerazione propria NC1/2026…; PDF e XML con DatiFattureCollegate (XML valido per lo schema).
+  Fatture con residuo da incassare / "Stornata"; riepiloghi, Enasarco massimale e CSV sottraggono le note.
 - v0.3.1: elenchi di provvigioni e fatture leggibili anche su telefoni piccoli (stato sotto l'importo, data sotto il nome).
   Provato a 320 e 412 pixel di larghezza: niente sporge.
 - v0.3: icona dell'app e intestazione con il logo Ge.Co.M. (verde #123b2f, oro #96763e); colori dell'app
@@ -35,6 +39,7 @@ Copyright Vincenzo Muià – file LICENSE.
 
 ## Da verificare col commercialista
 - Testi delle diciture; bollo ed Enasarco con mandanti estere; causale ritenuta (Q mono / R pluri).
+- Note di credito: numerazione separata NC (ok?), bollo sulle note senza IVA.
 
 ## Da fare – Vincenzo
 - 21/12: app installata e in uso con i dati reali (dati di esempio cancellati).
@@ -44,5 +49,5 @@ Copyright Vincenzo Muià – file LICENSE.
 4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.
 
 ## Da fare – Claude (dopo ok)
-- Nota di credito; scadenzario Enasarco/FIRR; ricerca.
+- Scadenzario Enasarco/FIRR; ricerca.
 - Invio automatico SdI tramite intermediario – quando deciso.

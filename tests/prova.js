@@ -17,6 +17,12 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
    m2.iva='ue'; m2.nazione='DE'; m2.piva='DE123456789'; crea(m2.id);
    S.impostazioni.regime='forfettario'; m2.iva='normale'; m2.nazione='IT'; m2.piva='11223344556';
    S.provvigioni.push({id:'p-x',fatturaId:null,data:S.provvigioni[0].data,mandanteId:m2.id,provvigione:500,modo:'manuale'}); crea(m2.id);
+   // note di credito: parziale sulla fattura 1, totale sulla fattura 3 (con provvigioni rimesse da fatturare)
+   const nc=(fid,tipo,imp)=>{ formNC(fid); document.querySelector('#modal [name=tipoNC]').value=tipo; if(imp) document.querySelector('#modal [name=importo]').value=imp; document.querySelector('#modal [name=motivo]').value='Prova'; aggNC(fid); salvaNC(fid); chiudiModal(); };
+   const [f1,,f3]=S.fatture; nc(f1.id,'parziale','100'); nc(f3.id,'totale');
+   if(residuo(f1,'provv')!==r2(f1.calc.provv-100)) throw new Error('residuo parziale errato');
+   if(!stornata(f3)) throw new Error('fattura 3 non stornata');
+   if(S.provvigioni.find(p=>p.id==='p-x').fatturaId!==null) throw new Error('provvigione non liberata');
    return S.fatture.map((f,k)=>{ f.progressivoXml='0000'+(k+1); return {n:f.numero,netto:f.calc.netto,xml:xmlFattura(f),dic:dicitureDi(f)}; });
  });
  ris.forEach((r,k)=>{ fs.writeFileSync(path.join(out,`fattura${k+1}.xml`),r.xml); console.log(r.n,'netto',r.netto,'|',r.dic.length,'diciture'); });

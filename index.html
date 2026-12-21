@@ -167,7 +167,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.3.1';
+const VERSIONE = '0.4.0';
 
 const DEFAULT = {
   impostazioni: {
@@ -257,9 +257,15 @@ function val(n){ const e=document.querySelector(`#modal [name="${n}"]`); if(!e) 
 
 /* ---------- calcoli fattura ---------- */
 // Enasarco: quota agente sull'imponibile, con eventuale massimale annuo per mandante
+// Note di credito: documenti TD04 collegati a una fattura, importi positivi, contano "in meno"
+const isNC = f=>f.tipo==='TD04';
+const segno = f=>isNC(f)?-1:1;
+function ncDi(fid){ return S.fatture.filter(x=>isNC(x)&&x.rif&&x.rif.id===fid&&!x.annullata); }
+function residuo(f, campo='netto'){ return r2(f.calc[campo]-ncDi(f.id).reduce((s,n)=>s+(n.calc[campo]||0),0)); }
+function stornata(f){ return !isNC(f) && ncDi(f.id).length>0 && residuo(f,'provv')<=0.004; }
 function enasarcoGiaUsato(mid, an, escludiId){
   return S.fatture.filter(f=>f.mandanteId===mid && anno(f.data)===an && f.id!==escludiId && !f.annullata)
-    .reduce((s,f)=>s+(f.calc.baseEnasarco||0),0);
+    .reduce((s,f)=>s+segno(f)*(f.calc.baseEnasarco||0),0);
 }
 // Trattamento fiscale di una fattura: dipende dal regime dell'agente e dalle impostazioni della mandante
 const NATURE = {
@@ -358,7 +364,7 @@ function ridisegna(){ salva(); vai(); }
 function home(){
   const an = new Date().getFullYear();
   const daFatt = S.provvigioni.filter(p=>!p.fatturaId);
-  const daInc = S.fatture.filter(f=>!f.pagata && !f.annullata);
+  const daInc = S.fatture.filter(f=>!isNC(f) && !f.pagata && !f.annullata && residuo(f)>0.004);
   const fattAnno = S.fatture.filter(f=>anno(f.data)===an && !f.annullata);
   const imp = S.impostazioni;
   let avvisi='';
@@ -368,13 +374,13 @@ function home(){
   const giorni = ub ? Math.floor((Date.now()-new Date(ub))/864e5) : null;
   if(S.provvigioni.length+S.fatture.length>0 && (giorni===null || giorni>=7))
     avvisi+=`<div class="avviso">${giorni===null?'Non hai ancora fatto una copia di sicurezza.':'Ultima copia di sicurezza: '+giorni+' giorni fa.'} I dati sono solo su questo dispositivo. <a href="#altro">Fai la copia su Google Drive</a></div>`;
-  const imponAnno = fattAnno.reduce((s,f)=>s+f.calc.provv,0);
+  const imponAnno = fattAnno.reduce((s,f)=>s+segno(f)*f.calc.provv,0);
   const forf = imp.regime==='forfettario' ? `<div class="card"><div class="l">Limite forfettario ${an}</div><div class="v">${eur(imponAnno)}</div><div class="muted">su 85.000 € (${pc(imponAnno/850)})</div></div>`:'';
   return `<h2>Buongiorno${imp.nome?', '+esc(imp.nome):''}</h2>${avvisi}
   <div class="kpi">
     <div class="card"><div class="l">Provvigioni da fatturare</div><div class="v">${eur(daFatt.reduce((s,p)=>s+num(p.provvigione),0))}</div><div class="muted">${daFatt.length} movimenti</div></div>
-    <div class="card"><div class="l">Fatture da incassare</div><div class="v">${eur(daInc.reduce((s,f)=>s+f.calc.netto,0))}</div><div class="muted">${daInc.length} fatture</div></div>
-    <div class="card"><div class="l">Fatturato provvigioni ${an}</div><div class="v">${eur(imponAnno)}</div><div class="muted">${fattAnno.length} fatture</div></div>
+    <div class="card"><div class="l">Fatture da incassare</div><div class="v">${eur(daInc.reduce((s,f)=>s+residuo(f),0))}</div><div class="muted">${daInc.length} ${daInc.length===1?'fattura':'fatture'}</div></div>
+    <div class="card"><div class="l">Fatturato provvigioni ${an}</div><div class="v">${eur(imponAnno)}</div><div class="muted">${(n=>n+(n===1?' fattura':' fatture'))(fattAnno.filter(f=>!isNC(f)).length)}${fattAnno.some(isNC)?', '+(n=>n+(n===1?' nota di credito':' note di credito'))(fattAnno.filter(isNC).length):''}</div></div>
     ${forf}
   </div>
   <div class="btns">
@@ -624,8 +630,8 @@ function eseguiCsv(){
 let filtroF={anno:new Date().getFullYear()};
 function tabFatture(l){
   return `<table><tr><th>N.</th><th class="nascondi-m">Data</th><th>Mandante</th><th class="n nascondi-m">Imponibile</th><th class="n"><span class="nascondi-m">Netto a pagare</span><span class="solo-i">Netto</span></th><th class="nascondi-m">Stato</th></tr>`+
-  l.map(f=>{ const st=f.annullata?'<span class="tag gr">Annullata</span>':f.pagata?`<span class="tag ok">Pagata ${dataIt(f.dataPagamento)}</span>`:(f.scadenza&&f.scadenza<oggi()?'<span class="tag no">Scaduta</span>':'<span class="tag att">Da incassare</span>');
-  return `<tr class="click" onclick="vediFattura('${f.id}')"><td><b>${esc(f.numero)}</b><div class="solo-m muted">${dataIt(f.data)}</div></td><td class="nascondi-m">${dataIt(f.data)}</td><td>${esc(f.mandante.nome)}</td><td class="n nascondi-m">${eur(f.calc.provv)}</td><td class="n">${eur(f.calc.netto)}<div class="solo-m">${st}</div></td>
+  l.map(f=>{ const st=f.annullata?'<span class="tag gr">Annullata</span>':isNC(f)?`<span class="tag gr">Nota di credito${f.rif?' su '+esc(f.rif.numero):''}</span>`:stornata(f)?'<span class="tag gr">Stornata</span>':f.pagata?`<span class="tag ok">Pagata ${dataIt(f.dataPagamento)}</span>`:(f.scadenza&&f.scadenza<oggi()?'<span class="tag no">Scaduta</span>':'<span class="tag att">Da incassare</span>');
+  return `<tr class="click" onclick="vediFattura('${f.id}')"><td><b>${esc(f.numero)}</b><div class="solo-m muted">${dataIt(f.data)}</div></td><td class="nascondi-m">${dataIt(f.data)}</td><td>${esc(f.mandante.nome)}</td><td class="n nascondi-m">${isNC(f)?'− ':''}${eur(f.calc.provv)}</td><td class="n">${isNC(f)?'− '+eur(f.calc.netto):eur(residuo(f))}${!isNC(f)&&ncDi(f.id).length?`<div class="muted">residuo di ${eur(f.calc.netto)}</div>`:''}<div class="solo-m">${st}</div></td>
   <td class="nascondi-m">${st}</td></tr>`; }).join('')+`</table>`;
 }
 function fatture(){
@@ -635,7 +641,7 @@ function fatture(){
   <div class="filtri"><select onchange="filtroF.anno=this.value;vai()"><option value="">Tutti gli anni</option>${opzAnni(filtroF.anno)}</select></div>
   <div class="card tab">${l.length?tabFatture(l):'<div class="vuoto">Nessuna fattura.</div>'}</div>`;
 }
-function prossimoNumero(an){ return S.fatture.filter(f=>anno(f.data)===an).reduce((m,f)=>Math.max(m,f.progressivo),0)+1; }
+function prossimoNumero(an, tipo='TD01'){ return S.fatture.filter(f=>anno(f.data)===an&&(f.tipo||'TD01')===tipo).reduce((m,f)=>Math.max(m,f.progressivo),0)+1; }
 function nuovaFattura(){
   if(!S.mandanti.length) return alert('Prima aggiungi una mandante.');
   const an=new Date().getFullYear();
@@ -682,15 +688,15 @@ function righeFattura(){
 const ivaSi = c=> c.ivaSi!==undefined ? c.ivaSi : !c.forfettario;
 const naturaDi = c=> c.natura || (ivaSi(c)?'':'N2.2');
 function boxDiciture(l){ return l&&l.length?`<div class="info" style="margin-top:10px"><b>Diciture in fattura</b><br>${l.map(esc).join('<br>')}</div>`:''; }
-function boxCalcolo(c,i=S.impostazioni){
+function boxCalcolo(c,i=S.impostazioni,nc=false){
   return `<table style="max-width:420px;margin-left:auto">
   <tr><td>Imponibile provvigioni</td><td class="n">${eur(c.provv)}</td></tr>
   ${!ivaSi(c)?`<tr><td>IVA non applicata (${esc(naturaDi(c))})</td><td class="n">—</td></tr>`:`<tr><td>IVA ${pc(i.aliquotaIva)}</td><td class="n">${eur(c.iva)}</td></tr>`}
   ${c.bolloAddebitato?`<tr><td>Rimborso imposta di bollo</td><td class="n">${eur(c.bolloAddebitato)}</td></tr>`:''}
-  <tr><td><b>Totale fattura</b></td><td class="n"><b>${eur(c.totale)}</b></td></tr>
+  <tr><td><b>${nc?'Totale nota di credito':'Totale fattura'}</b></td><td class="n"><b>${eur(c.totale)}</b></td></tr>
   ${c.ritenuta?`<tr><td>Ritenuta d'acconto ${pc(i.ritenutaAliquota)} sul ${pc(i.ritenutaBase)}</td><td class="n">− ${eur(c.ritenuta)}</td></tr>`:''}
   ${c.enaSi===false?'':`<tr><td>Contributo Enasarco a tuo carico ${pc(i.enasarcoAgente)}${c.baseEnasarco<c.provv?` (su ${eur(c.baseEnasarco)}, massimale)`:''}</td><td class="n">− ${eur(c.enasarco)}</td></tr>`}
-  <tr class="tot"><td>Netto a pagare</td><td class="n">${eur(c.netto)}</td></tr></table>`;
+  <tr class="tot"><td>${nc?'Netto a credito della mandante':'Netto a pagare'}</td><td class="n">${eur(c.netto)}</td></tr></table>`;
 }
 function aggCalc(){
   const {righe}=righeFattura();
@@ -701,7 +707,7 @@ function salvaFattura(){
   const mid=val('mandanteId'),data=val('data'),prog=parseInt(val('progressivo'),10);
   if(!mid||!data) return alert('Scegli mandante e data.');
   if(!prog||prog<1) return alert('Numero non valido.');
-  if(S.fatture.some(f=>anno(f.data)===anno(data)&&f.progressivo===prog)) return alert(`Esiste già la fattura n. ${prog}/${anno(data)}.`);
+  if(S.fatture.some(f=>!isNC(f)&&anno(f.data)===anno(data)&&f.progressivo===prog)) return alert(`Esiste già la fattura n. ${prog}/${anno(data)}.`);
   const {righe,ids}=righeFattura(); if(!righe.length) return alert('Nessuna riga da fatturare.');
   const imp=structuredClone(S.impostazioni);
   const c=calcola(righe,imp,mid,data);
@@ -714,20 +720,89 @@ function salvaFattura(){
   chiudiModal(); salva(); location.hash='#fatture'; vai(); vediFattura(f.id);
 }
 function vediFattura(fid){
-  const f=S.fatture.find(x=>x.id===fid);
-  apriModal(`<h2>Fattura ${esc(f.numero)}</h2><p class="muted">${dataIt(f.data)} · ${esc(f.mandante.nome)} · scadenza ${dataIt(f.scadenza)}</p>
-  ${f.annullata?'<div class="avviso">Fattura annullata. Per stornarla verso la mandante serve una nota di credito (prossima versione).</div>':''}
+  const f=S.fatture.find(x=>x.id===fid), nc=isNC(f), ncs=nc?[]:ncDi(fid);
+  const orig = nc&&f.rif ? S.fatture.find(x=>x.id===f.rif.id) : null;
+  apriModal(`<h2>${nc?'Nota di credito':'Fattura'} ${esc(f.numero)}</h2><p class="muted">${dataIt(f.data)} · ${esc(f.mandante.nome)}${nc?'':' · scadenza '+dataIt(f.scadenza)}</p>
+  ${f.annullata?`<div class="avviso">${nc?'Nota di credito annullata.':'Fattura annullata. Se l\'avevi già inviata, per stornarla serve una nota di credito.'}</div>`:''}
+  ${nc&&f.rif?`<div class="info">Storno ${f.stornoTotale?'totale':'parziale'} della fattura <a href="#" onclick="vediFattura('${f.rif.id}');return false">${esc(f.rif.numero)} del ${dataIt(f.rif.data)}</a>${f.note?'<br>Motivo: '+esc(f.note):''}</div>`:''}
+  ${ncs.length?`<div class="info">Note di credito su questa fattura: ${ncs.map(n=>`<a href="#" onclick="vediFattura('${n.id}');return false">${esc(n.numero)}</a> (− ${eur(n.calc.netto)})`).join(', ')}<br>${stornata(f)?'<b>Fattura stornata completamente.</b>':`Netto residuo da incassare: <b>${eur(residuo(f))}</b>`}</div>`:''}
   <div class="tab"><table><tr><th>Descrizione</th><th class="n">Importo</th></tr>${f.righe.map(r=>`<tr><td>${esc(r.descrizione)}</td><td class="n">${eur(r.importo)}</td></tr>`).join('')}</table></div>
-  ${boxCalcolo(f.calc,f.agente)}${boxDiciture(dicitureDi(f))}
+  ${boxCalcolo(f.calc,f.agente,nc)}${boxDiciture(dicitureDi(f))}
   <div class="btns">
     <button class="btn" onclick="anteprimaFattura('${fid}')">👁️ Anteprima</button>
     <button class="btn" onclick="stampaFattura('${fid}')">🖨️ Stampa / PDF</button>
-    <button class="btn sec" onclick="scaricaXml('${fid}')">⬇️ File XML fattura elettronica</button>
-    ${f.annullata?'':f.pagata?`<button class="btn sec" onclick="segnaPagata('${fid}',false)">Segna come non pagata</button>`:`<button class="btn sec" onclick="segnaPagata('${fid}',true)">✔ Segna come pagata</button>`}
+    <button class="btn sec" onclick="scaricaXml('${fid}')">⬇️ File XML ${nc?'nota di credito':'fattura elettronica'}</button>
+    ${f.annullata||nc||stornata(f)?'':f.pagata?`<button class="btn sec" onclick="segnaPagata('${fid}',false)">Segna come non pagata</button>`:`<button class="btn sec" onclick="segnaPagata('${fid}',true)">✔ Segna come pagata</button>`}
+    ${!nc&&!f.annullata&&!stornata(f)?`<button class="btn sec" onclick="formNC('${fid}')">📝 Nota di credito</button>`:''}
     ${f.annullata?'':`<button class="btn rosso" onclick="annullaFattura('${fid}')">Annulla / elimina</button>`}
     <button class="btn sec" onclick="chiudiModal()">Chiudi</button>
   </div>
   <p class="muted">Il file XML va caricato sul portale "Fatture e Corrispettivi" dell'Agenzia delle Entrate (o dato al tuo commercialista). L'invio automatico arriverà in una versione successiva.</p>`);
+}
+/* ---------- NOTA DI CREDITO ---------- */
+function formNC(fid){
+  const f=S.fatture.find(x=>x.id===fid), an=new Date().getFullYear();
+  const resProvv=residuo(f,'provv'), parziali=ncDi(fid).length>0;
+  apriModal(`<h2>Nota di credito sulla fattura ${esc(f.numero)}</h2>
+  <p class="muted">${esc(f.mandante.nome)} · fattura del ${dataIt(f.data)} · imponibile ${eur(f.calc.provv)}${parziali?' · ancora da stornare '+eur(resProvv):''}</p>
+  <div class="griglia">
+    <div><label>Tipo di storno</label><select name="tipoNC" onchange="aggNC('${fid}')"><option value="totale">Totale (${parziali?'tutto il residuo':'tutta la fattura'})</option><option value="parziale">Parziale (una parte)</option></select></div>
+    <div><label>Data *</label><input type="date" name="data" value="${oggi()}" onchange="aggNC('${fid}')"></div>
+    <div><label>Numero (NC)</label><input name="progressivo" value="${prossimoNumero(an,'TD04')}" inputmode="numeric"></div>
+  </div>
+  <div id="ncParz" class="griglia" style="display:none">
+    <div><label>Descrizione</label><input name="desc" placeholder="es. Storno provvigione ordine annullato"></div>
+    <div><label>Imponibile da stornare € *</label><input name="importo" inputmode="decimal" oninput="aggNC('${fid}')"></div>
+  </div>
+  <label>Motivo (compare nel documento)</label><input name="motivo" placeholder="es. Errore negli importi / ordine annullato dal cliente">
+  <div id="ncLib"><label style="display:flex;gap:8px;align-items:center;color:var(--testo)"><input type="checkbox" name="libera" checked> Rimetti le provvigioni di questa fattura "da fatturare" (per rifare la fattura giusta)</label></div>
+  <div id="ncCalc"></div>
+  <div class="btns"><button class="btn" onclick="salvaNC('${fid}')">Crea nota di credito</button><button class="btn sec" onclick="vediFattura('${fid}')">Annulla</button></div>`);
+  aggNC(fid);
+}
+// Calcolo della nota: stesse regole e percentuali della fattura originale
+function calcNC(f, totale, imp){
+  const o=f.calc, prev=ncDi(f.id), somma=k=>prev.reduce((s,n)=>s+(n.calc[k]||0),0);
+  const base={ivaSi:ivaSi(o),natura:naturaDi(o)||null,regime:o.regime,ritSi:o.ritSi,enaSi:o.enaSi,forfettario:!ivaSi(o)};
+  let c;
+  if(totale){
+    c={provv:r2(o.provv-somma('provv')),iva:r2(o.iva-somma('iva')),ritenuta:r2(o.ritenuta-somma('ritenuta')),baseEnasarco:r2((o.baseEnasarco||0)-somma('baseEnasarco')),enasarco:r2(o.enasarco-somma('enasarco')),bolloAddebitato:r2((o.bolloAddebitato||0)-somma('bolloAddebitato'))};
+  } else {
+    const k=o.provv?imp/o.provv:0;
+    c={provv:r2(imp),iva:r2(o.iva*k),ritenuta:r2(o.ritenuta*k),baseEnasarco:r2((o.baseEnasarco||0)*k),enasarco:r2(o.enasarco*k),bolloAddebitato:0};
+  }
+  c.bollo=(!base.ivaSi&&c.provv>77.47)?2:0;
+  c.totale=r2(c.provv+c.iva+c.bolloAddebitato); c.netto=r2(c.totale-c.ritenuta-c.enasarco);
+  return Object.assign(c,base);
+}
+function aggNC(fid){
+  const f=S.fatture.find(x=>x.id===fid), tot=val('tipoNC')==='totale';
+  $('#ncParz').style.display=tot?'none':''; $('#ncLib').style.display=tot&&f.provvigioniIds&&f.provvigioniIds.length?'':'none';
+  const imp=num(val('importo'));
+  $('#ncCalc').innerHTML = (tot||imp)?`<h3>Calcolo</h3>${boxCalcolo(calcNC(f,tot,imp),f.agente,true)}`:'';
+}
+function salvaNC(fid){
+  const f=S.fatture.find(x=>x.id===fid), tot=val('tipoNC')==='totale', data=val('data'), prog=parseInt(val('progressivo'),10);
+  if(!data) return alert('Inserisci la data.');
+  if(data<f.data) return alert('La nota di credito non può avere una data precedente alla fattura.');
+  if(!prog||prog<1) return alert('Numero non valido.');
+  if(S.fatture.some(x=>isNC(x)&&anno(x.data)===anno(data)&&x.progressivo===prog)) return alert(`Esiste già la nota di credito NC${prog}/${anno(data)}.`);
+  const imp=r2(num(val('importo'))), res=residuo(f,'provv');
+  if(!tot && (!imp || imp<=0)) return alert('Inserisci l\'imponibile da stornare.');
+  if(!tot && imp>res+0.004) return alert(`Puoi stornare al massimo ${eur(res)}.`);
+  const c=calcNC(f,tot,imp);
+  const rifTxt=`fattura n. ${f.numero} del ${dataIt(f.data)}`;
+  const righe = tot && !ncDi(fid).length ? structuredClone(f.righe).map(r=>({...r,descrizione:'Storno: '+r.descrizione}))
+              : [{tipo:'provv',descrizione:val('desc')||`Storno ${tot?'residuo':'parziale'} ${rifTxt}`,importo:c.provv}];
+  const libera = tot && val('libera') ? (f.provvigioniIds||[]).filter(pid=>{const p=S.provvigioni.find(x=>x.id===pid); return p&&p.fatturaId===fid;}) : [];
+  const n={id:uid(),tipo:'TD04',progressivo:prog,numero:`NC${prog}/${anno(data)}`,data,mandanteId:f.mandanteId,mandante:structuredClone(f.mandante),agente:structuredClone(f.agente),
+    righe,calc:c,stornoTotale:tot,rif:{id:f.id,numero:f.numero,data:f.data},
+    diciture:[`Nota di credito a storno ${tot?'totale':'parziale'} della ${rifTxt}.`,...dicitureFattura(c,f.agente,f.mandante)],
+    dettaglio: tot&&!ncDi(fid).length ? (f.dettaglio||[]) : [], provvigioniIds:[], liberate:libera,
+    note:val('motivo'), scadenza:null, pagata:false, dataPagamento:null, annullata:false, creata:new Date().toISOString()};
+  S.fatture.push(n);
+  libera.forEach(pid=>{S.provvigioni.find(p=>p.id===pid).fatturaId=null;});
+  salva(); location.hash='#fatture'; vai(); vediFattura(n.id);
 }
 function segnaPagata(fid,si){
   const f=S.fatture.find(x=>x.id===fid);
@@ -736,12 +811,17 @@ function segnaPagata(fid,si){
   salva(); vai(); vediFattura(fid);
 }
 function annullaFattura(fid){
-  const f=S.fatture.find(x=>x.id===fid);
-  const ultima = prossimoNumero(anno(f.data))-1===f.progressivo;
-  const msg = ultima ? 'È l\'ultima fattura emessa: verrà ELIMINATA e il numero tornerà libero. Le provvigioni torneranno "da fatturare". Usalo solo se NON l\'hai ancora inviata. Continuare?'
-                     : 'La fattura verrà segnata come ANNULLATA (il numero resta usato) e le provvigioni torneranno "da fatturare". Se l\'hai già inviata, serve una nota di credito. Continuare?';
+  const f=S.fatture.find(x=>x.id===fid), nc=isNC(f);
+  if(!nc && ncDi(fid).length) return alert('Su questa fattura ci sono note di credito: annulla prima quelle.');
+  const ultima = prossimoNumero(anno(f.data), f.tipo||'TD01')-1===f.progressivo;
+  const cosa = nc?'nota di credito':'fattura';
+  const msg = ultima ? `È l'ultima ${cosa} emessa: verrà ELIMINATA e il numero tornerà libero. Usalo solo se NON l'hai ancora inviata. Continuare?`
+                     : `La ${cosa} verrà segnata come ANNULLATA (il numero resta usato). Se l'hai già inviata allo SdI, ${nc?'non si annulla: chiedi al commercialista':'serve una nota di credito'}. Continuare?`;
   if(!confirm(msg)) return;
-  S.provvigioni.forEach(p=>{if(p.fatturaId===fid)p.fatturaId=null;});
+  if(nc){ // le provvigioni liberate tornano sulla fattura originale, se non sono state rifatturate
+    let rif=0; (f.liberate||[]).forEach(pid=>{const p=S.provvigioni.find(x=>x.id===pid); if(p&&!p.fatturaId){p.fatturaId=f.rif.id;rif++;}});
+    if((f.liberate||[]).length && rif<f.liberate.length) alert('Alcune provvigioni sono già in una nuova fattura e restano lì.');
+  } else S.provvigioni.forEach(p=>{if(p.fatturaId===fid)p.fatturaId=null;});
   if(ultima) S.fatture=S.fatture.filter(x=>x.id!==fid); else f.annullata=true;
   chiudiModal(); ridisegna();
 }
@@ -757,13 +837,14 @@ function htmlFattura(f, P){
   const a=f.agente, m=f.mandante, c=f.calc, col=P.colore||'#123b2f';
   const nA=a.denominazione||[a.nome,a.cognome].filter(Boolean).join(' ');
   const R=v=>`<td class="n">${v}</td>`;
+  const rifNC = isNC(f)&&f.rif ? ` – a storno ${f.stornoTotale?'totale':'parziale'} della fattura n. ${esc(f.rif.numero)} del ${dataIt(f.rif.data)}` : '';
   const logo = P.logo?`<img src="${P.logo}" alt="" style="max-height:${num(P.logoAltezza)||60}px;max-width:260px">`:'';
   const agente = `<div class="ag"><div class="nome">${esc(nA)}</div>${esc(a.indirizzo)}<br>${esc(a.cap)} ${esc(a.comune)} ${a.provincia?'('+esc(a.provincia)+')':''}<br>P.IVA ${esc(a.piva)} – C.F. ${esc(a.cf)}
     ${P.contatti?`${a.pec?'<br>PEC '+esc(a.pec):''}${a.email?'<br>'+esc(a.email):''}${a.telefono?'<br>Tel. '+esc(a.telefono):''}`:''}</div>`;
   const dest = `<div class="dest"><div class="et">Spett.le</div><div class="nome">${esc(m.nome)}</div>${esc(m.indirizzo)}<br>${esc(m.cap)} ${esc(m.comune)} ${m.provincia?'('+esc(m.provincia)+')':''}${m.nazione&&m.nazione!=='IT'?' – '+esc(m.nazione):''}<br>P.IVA ${esc(m.piva)}${m.cf&&m.cf!==m.piva?'<br>C.F. '+esc(m.cf):''}</div>`;
   const testa = P.modello==='moderno'
-    ? `<div class="banda" style="background:${col}">${P.logoPos!=='destra'?logo:''}<div class="bt"><div class="tit">FATTURA</div><div>n. ${esc(f.numero)} del ${dataIt(f.data)}</div></div>${P.logoPos==='destra'?logo:''}</div><div class="due">${agente}${dest}</div>`
-    : `<div class="logo-${esc(P.logoPos)}">${logo}</div><div class="due">${agente}${dest}</div><div class="tit" style="color:${P.modello==='essenziale'?'#000':col}">Fattura n. ${esc(f.numero)} del ${dataIt(f.data)}</div>`;
+    ? `<div class="banda" style="background:${col}">${P.logoPos!=='destra'?logo:''}<div class="bt"><div class="tit">${isNC(f)?'NOTA DI CREDITO':'FATTURA'}</div><div>n. ${esc(f.numero)} del ${dataIt(f.data)}${rifNC}</div></div>${P.logoPos==='destra'?logo:''}</div><div class="due">${agente}${dest}</div>`
+    : `<div class="logo-${esc(P.logoPos)}">${logo}</div><div class="due">${agente}${dest}</div><div class="tit" style="color:${P.modello==='essenziale'?'#000':col}">${isNC(f)?'Nota di credito':'Fattura'} n. ${esc(f.numero)} del ${dataIt(f.data)}</div>${rifNC?`<div style="margin:-6px 0 10px">${rifNC.replace(/^ – /,'')}</div>`:''}`;
   const det = dettaglioDi(f);
   const tabDet = P.dettaglio && det.length ? `<div class="sez" style="color:${P.modello==='essenziale'?'#000':col}">Dettaglio provvigioni</div>
     <table class="det"><tr><th>Data</th><th>Cliente</th><th>Rif.</th><th class="n">Venduto</th><th class="n">%</th><th class="n">Provvigione</th></tr>
@@ -778,15 +859,15 @@ function htmlFattura(f, P){
    <tr><td>Imponibile</td>${R(eur(c.provv))}</tr>
    ${ivaSi(c)?`<tr><td>IVA ${pc(a.aliquotaIva)}</td>${R(eur(c.iva))}</tr>`:`<tr><td>IVA (${esc(nat)} – vedi nota)</td>${R('—')}</tr>`}
    ${c.bolloAddebitato?`<tr><td>Rimborso bollo</td>${R(eur(c.bolloAddebitato))}</tr>`:''}
-   <tr class="forte"><td>Totale fattura</td>${R(eur(c.totale))}</tr>
+   <tr class="forte"><td>${isNC(f)?'Totale nota di credito':'Totale fattura'}</td>${R(eur(c.totale))}</tr>
    ${c.ritenuta?`<tr><td>Ritenuta d'acconto ${pc(a.ritenutaAliquota)} sul ${pc(a.ritenutaBase)} dell'imponibile</td>${R('− '+eur(c.ritenuta))}</tr>`:''}
    ${c.enasarco?`<tr><td>Contributo Enasarco ${pc(a.enasarcoAgente)} a carico agente${c.baseEnasarco<c.provv?' su '+eur(c.baseEnasarco):''}</td>${R('− '+eur(c.enasarco))}</tr>`:''}
-   <tr class="netto" style="background:${P.modello==='essenziale'?'transparent':col};color:${P.modello==='essenziale'?'#000':'#fff'}"><td>Netto a pagare</td>${R(eur(c.netto))}</tr>
+   <tr class="netto" style="background:${P.modello==='essenziale'?'transparent':col};color:${P.modello==='essenziale'?'#000':'#fff'}"><td>${isNC(f)?'Netto a vostro credito':'Netto a pagare'}</td>${R(eur(c.netto))}</tr>
   </table>
   ${tabDet}
   <div class="piede">
    ${dicitureDi(f).map(t=>`<div>${esc(t)}</div>`).join('')}
-   ${(P.scadenza||P.banca)?`<div class="pag"><b>Pagamento:</b> bonifico${P.scadenza?' entro il '+dataIt(f.scadenza):''}${P.banca&&a.iban?` – IBAN <b>${esc(a.iban)}</b>${a.banca?' ('+esc(a.banca)+')':''}`:''}</div>`:''}
+   ${!isNC(f)&&(P.scadenza||P.banca)?`<div class="pag"><b>Pagamento:</b> bonifico${P.scadenza?' entro il '+dataIt(f.scadenza):''}${P.banca&&a.iban?` – IBAN <b>${esc(a.iban)}</b>${a.banca?' ('+esc(a.banca)+')':''}`:''}</div>`:''}
    ${f.note?`<div>${esc(f.note)}</div>`:''}
    ${P.piede?`<div class="lib">${esc(P.piede).replace(/\n/g,'<br>')}</div>`:''}
   </div></div>`;
@@ -794,12 +875,12 @@ function htmlFattura(f, P){
 function stampaFattura(fid){
   const f=S.fatture.find(x=>x.id===fid);
   $('#stampa').innerHTML=htmlFattura(f,S.impostazioni.pdf);
-  const t=document.title; document.title=`Fattura ${f.numero.replace('/','-')} ${f.mandante.nome}`;
+  const t=document.title; document.title=`${isNC(f)?'Nota di credito':'Fattura'} ${f.numero.replace('/','-')} ${f.mandante.nome}`;
   window.print(); document.title=t;
 }
 function anteprimaFattura(fid){
   const f=S.fatture.find(x=>x.id===fid);
-  apriModal(`<h2>Anteprima fattura ${esc(f.numero)}</h2><div class="anteprima">${htmlFattura(f,S.impostazioni.pdf)}</div>
+  apriModal(`<h2>Anteprima ${isNC(f)?"nota di credito":"fattura"} ${esc(f.numero)}</h2><div class="anteprima">${htmlFattura(f,S.impostazioni.pdf)}</div>
   <div class="btns"><button class="btn" onclick="stampaFattura('${fid}')">🖨️ Stampa / PDF</button><a class="btn sec" href="#aspetto" onclick="chiudiModal()">🎨 Cambia aspetto</a><button class="btn sec" onclick="vediFattura('${fid}')">Indietro</button></div>`);
 }
 
@@ -842,9 +923,9 @@ function xmlFattura(f){
 <Sede>${x('Indirizzo',m.indirizzo)}${x('CAP',estero?'00000':m.cap)}${x('Comune',m.comune)}${estero?'':x('Provincia',m.provincia)}<Nazione>${esc(nazM)}</Nazione></Sede></CessionarioCommittente>
 </FatturaElettronicaHeader>
 <FatturaElettronicaBody>
-<DatiGenerali><DatiGeneraliDocumento><TipoDocumento>TD01</TipoDocumento><Divisa>EUR</Divisa><Data>${f.data}</Data><Numero>${esc(f.numero)}</Numero>${rit}${c.bollo?'<DatiBollo><BolloVirtuale>SI</BolloVirtuale><ImportoBollo>2.00</ImportoBollo></DatiBollo>':''}<ImportoTotaleDocumento>${d2(c.totale)}</ImportoTotaleDocumento>${causali(f)}</DatiGeneraliDocumento></DatiGenerali>
+<DatiGenerali><DatiGeneraliDocumento><TipoDocumento>${f.tipo||'TD01'}</TipoDocumento><Divisa>EUR</Divisa><Data>${f.data}</Data><Numero>${esc(f.numero)}</Numero>${rit}${c.bollo?'<DatiBollo><BolloVirtuale>SI</BolloVirtuale><ImportoBollo>2.00</ImportoBollo></DatiBollo>':''}<ImportoTotaleDocumento>${d2(c.totale)}</ImportoTotaleDocumento>${causali(f)}</DatiGeneraliDocumento>${isNC(f)&&f.rif?`<DatiFattureCollegate>${x('IdDocumento',f.rif.numero)}<Data>${f.rif.data}</Data></DatiFattureCollegate>`:''}</DatiGenerali>
 <DatiBeniServizi>${linee}${riep}</DatiBeniServizi>
-<DatiPagamento><CondizioniPagamento>TP02</CondizioniPagamento><DettaglioPagamento><ModalitaPagamento>MP05</ModalitaPagamento>${x('DataScadenzaPagamento',f.scadenza)}<ImportoPagamento>${d2(c.netto)}</ImportoPagamento>${a.iban?x('IBAN',a.iban.replace(/\s/g,'')):''}</DettaglioPagamento></DatiPagamento>
+${isNC(f)?'':`<DatiPagamento><CondizioniPagamento>TP02</CondizioniPagamento><DettaglioPagamento><ModalitaPagamento>MP05</ModalitaPagamento>${x('DataScadenzaPagamento',f.scadenza)}<ImportoPagamento>${d2(c.netto)}</ImportoPagamento>${a.iban?x('IBAN',a.iban.replace(/\s/g,'')):''}</DettaglioPagamento></DatiPagamento>`}
 </FatturaElettronicaBody>
 </p:FatturaElettronica>`;
 }
@@ -880,26 +961,26 @@ function riepiloghi(){
   const tot={mat:0,fat:0,ena:0,firr:0,rit:0,inc:0};
   const righe=ids.map(mid=>{
     const ff=f.filter(x=>x.mandanteId===mid), pp=p.filter(x=>x.mandanteId===mid);
-    const r={nome:mand(mid)?.nome||ff[0]?.mandante.nome||'?',mat:pp.reduce((s,x)=>s+num(x.provvigione),0),fat:ff.reduce((s,x)=>s+x.calc.provv,0),ena:ff.reduce((s,x)=>s+x.calc.enasarco,0),rit:ff.reduce((s,x)=>s+x.calc.ritenuta,0),inc:ff.filter(x=>x.pagata).reduce((s,x)=>s+x.calc.netto,0)};
+    const r={nome:mand(mid)?.nome||ff[0]?.mandante.nome||'?',mat:pp.reduce((s,x)=>s+num(x.provvigione),0),fat:ff.reduce((s,x)=>s+segno(x)*x.calc.provv,0),ena:ff.reduce((s,x)=>s+segno(x)*x.calc.enasarco,0),rit:ff.reduce((s,x)=>s+segno(x)*x.calc.ritenuta,0),inc:ff.filter(x=>!isNC(x)&&x.pagata).reduce((s,x)=>s+residuo(x),0)};
     r.firr=firr(r.mat,i.tipoAgente);
     Object.keys(tot).forEach(k=>tot[k]+=r[k]);
     return `<tr><td><b>${esc(r.nome)}</b></td><td class="n">${eur(r.mat)}</td><td class="n">${eur(r.fat)}</td><td class="n">${eur(r.ena)}</td><td class="n">${eur(r.firr)}</td><td class="n">${eur(r.rit)}</td><td class="n">${eur(r.inc)}</td></tr>`;}).join('');
   return `<h2>Riepiloghi</h2>
   <div class="filtri"><select onchange="annoSel=Number(this.value);vai()">${opzAnni(annoSel)}</select></div>
-  <div class="card tab">${righe?`<table><tr><th>Mandante</th><th class="n">Provvigioni maturate</th><th class="n">Fatturato</th><th class="n">Enasarco trattenuto (tua quota)</th><th class="n">FIRR stimato</th><th class="n">Ritenute subite</th><th class="n">Incassato netto</th></tr>${righe}
+  <div class="card tab">${righe?`<table><tr><th>Mandante</th><th class="n">Provvigioni maturate</th><th class="n">Fatturato (meno note di credito)</th><th class="n">Enasarco trattenuto (tua quota)</th><th class="n">FIRR stimato</th><th class="n">Ritenute subite</th><th class="n">Incassato netto</th></tr>${righe}
   <tr class="tot"><td>Totale ${annoSel}</td><td class="n">${eur(tot.mat)}</td><td class="n">${eur(tot.fat)}</td><td class="n">${eur(tot.ena)}</td><td class="n">${eur(tot.firr)}</td><td class="n">${eur(tot.rit)}</td><td class="n">${eur(tot.inc)}</td></tr></table>`:'<div class="vuoto">Nessun dato per questo anno.</div>'}</div>
   <div class="info"><b>Come leggere:</b><br>
   • <b>Enasarco trattenuto</b>: la tua metà del contributo, che la mandante trattiene e versa per te. La mandante versa anche la sua metà.<br>
   • <b>FIRR stimato</b>: indennità di fine rapporto che la mandante accantona ogni anno all'Enasarco, calcolata sulle provvigioni maturate (scaglioni ${i.tipoAgente==='monomandatario'?'monomandatario: 4% fino a 12.400 €, 2% fino a 18.600 €, 1% oltre':'plurimandatario: 4% fino a 6.200 €, 2% fino a 9.300 €, 1% oltre'}). È a carico della mandante, non tuo.<br>
   • <b>Ritenute subite</b>: anticipi di IRPEF già pagati per te. Servono al commercialista per la dichiarazione (controlla le Certificazioni Uniche).<br>
   Sono stime per il tuo controllo: fanno fede i conteggi di mandanti, Enasarco e commercialista.</div>
-  <div class="btns"><button class="btn sec" onclick="esportaCsvAnno()">⬇️ Scarica elenco fatture ${annoSel} (CSV per Excel)</button></div>`;
+  <div class="btns"><button class="btn sec" onclick="esportaCsvAnno()">⬇️ Scarica elenco fatture e note di credito ${annoSel} (CSV per Excel)</button></div>`;
 }
 function esportaCsvAnno(){
-  const l=S.fatture.filter(x=>anno(x.data)==annoSel).sort((a,b)=>a.progressivo-b.progressivo);
+  const l=S.fatture.filter(x=>anno(x.data)==annoSel).sort((a,b)=>a.data.localeCompare(b.data)||a.progressivo-b.progressivo);
   const n=v=>d2(v).replace('.',',');
-  const t=['Numero;Data;Mandante;Imponibile;IVA;Bollo;Totale;Ritenuta;Enasarco;Netto;Stato;Data incasso']
-    .concat(l.map(f=>[f.numero,dataIt(f.data),'"'+f.mandante.nome.replace(/"/g,'""')+'"',n(f.calc.provv),n(f.calc.iva),n(f.calc.bolloAddebitato),n(f.calc.totale),n(f.calc.ritenuta),n(f.calc.enasarco),n(f.calc.netto),f.annullata?'Annullata':f.pagata?'Pagata':'Da incassare',dataIt(f.dataPagamento)].join(';')));
+  const t=['Tipo;Numero;Data;Mandante;Imponibile;IVA;Bollo;Totale;Ritenuta;Enasarco;Netto;Stato;Data incasso;Riferimento']
+    .concat(l.map(f=>{const g=segno(f), v=k=>n(g*(f.calc[k]||0)); return [isNC(f)?'Nota di credito':'Fattura',f.numero,dataIt(f.data),'"'+f.mandante.nome.replace(/"/g,'""')+'"',v('provv'),v('iva'),v('bolloAddebitato'),v('totale'),v('ritenuta'),v('enasarco'),v('netto'),f.annullata?'Annullata':isNC(f)?'':stornata(f)?'Stornata':f.pagata?'Pagata':'Da incassare',dataIt(f.dataPagamento),isNC(f)&&f.rif?f.rif.numero:''].join(';');}));
   scarica(`fatture-${annoSel}.csv`,'\ufeff'+t.join('\r\n'),'text/csv');
 }
 
@@ -1078,7 +1159,8 @@ function aiuto(){
    ['Come personalizzo il PDF della fattura?','Altro → Aspetto della fattura: scegli il modello (Classico, Moderno, Essenziale), il colore, carica il tuo logo e decidi cosa mostrare (dettaglio provvigioni, IBAN, scadenza, contatti, testo a piè di pagina). L\'anteprima si aggiorna subito. Da una fattura usa "Anteprima" e poi "Stampa / PDF" (scegli "Salva come PDF").'],
    ['Cos\'è il controllo dell\'estratto conto?','Quando la mandante ti manda l\'estratto conto delle provvigioni, scrivi l\'importo che ti riconosce nella provvigione. Se non coincide con quanto ti aspettavi, la riga diventa rossa. In Provvigioni puoi filtrare "Con differenze".'],
    ['Come invio la fattura elettronica?','Apri la fattura e premi "File XML fattura elettronica". Caricalo sul portale "Fatture e Corrispettivi" dell\'Agenzia delle Entrate, oppure dallo al commercialista. Il PDF (Stampa / PDF) è solo una copia di cortesia. L\'invio automatico arriverà più avanti.'],
-   ['Ho sbagliato una fattura, cosa faccio?','Se non l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI serve una nota di credito: chiedi al commercialista (in questa versione non è ancora disponibile).'],
+   ['Ho sbagliato una fattura, cosa faccio?','Se NON l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI, apri la fattura e premi "Nota di credito": storno totale (e poi rifai la fattura giusta) oppure parziale.'],
+   ['Come funziona la nota di credito?','Apri la fattura e premi "Nota di credito". Totale: annulla tutta la fattura (o quello che resta) e, se vuoi, rimette le provvigioni "da fatturare" per rifare la fattura giusta. Parziale: scrivi l\'imponibile da stornare (es. provvigione di un ordine annullato); IVA, ritenuta ed Enasarco si ricalcolano con le stesse percentuali della fattura. Le note hanno una numerazione propria (NC1/2026, NC2/2026…), PDF e file XML (tipo TD04, collegato alla fattura). Nei riepiloghi gli importi vengono sottratti. Fai verificare al commercialista le prime note.'],
    ['Cos\'è il FIRR nei riepiloghi?','È l\'indennità di fine rapporto che ogni mandante accantona per te all\'Enasarco ogni anno. L\'app la stima sulle provvigioni maturate, per farti controllare i conteggi delle mandanti.'],
    ['Come importo un estratto conto da Excel?','In Excel salva come "CSV (delimitato dal separatore di elenco)" con le colonne: data; cliente; riferimento; venduto; percentuale; provvigione. Poi Provvigioni → Importa da file CSV.'],
    ['I calcoli sono garantiti?','No: sono uno strumento di controllo. Prima di inviare le prime fatture falle verificare dal commercialista, specie il file XML.']

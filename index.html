@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1f4e79">
+<meta name="theme-color" content="#123b2f">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fatture Agenti">
 <title>Fatture Agenti</title>
 <link rel="manifest" href="manifest.json">
 <!--
@@ -11,17 +15,21 @@
   Vedi il file LICENSE.
 -->
 <style>
-:root{--blu:#1f4e79;--blu2:#2e6da4;--sfondo:#f4f6f9;--carta:#fff;--testo:#1c2430;--grigio:#6b7686;--linea:#dde2ea;--verde:#1d7a46;--rosso:#b3261e;--giallo:#9a6700;--r:10px}
+:root{--blu:#123b2f;--blu2:#1d5644;--oro:#96763e;--sfondo:#f6f5f0;--carta:#fff;--testo:#1c2621;--grigio:#69736d;--linea:#e0ded5;--verde:#1d7a46;--rosso:#b3261e;--giallo:#9a6700;--r:10px}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--sfondo);color:var(--testo);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{background:var(--blu);color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header{background:var(--blu);color:#fff;border-bottom:3px solid var(--oro);padding:10px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
 header h1{font-size:18px;margin:0;font-weight:600}
+header .marchio{background:#fff;border-radius:8px;padding:3px 6px;display:flex;align-items:center}
+header .marchio img{height:30px;display:block}
+h2{color:var(--blu)}
+.kpi .card{border-top:3px solid var(--oro)}
 header .anno{margin-left:auto;font-size:13px;opacity:.9}
 .wrap{display:flex;min-height:calc(100vh - 50px)}
 nav{background:var(--carta);border-right:1px solid var(--linea);width:210px;padding:10px 0;flex-shrink:0}
 nav a{display:flex;align-items:center;gap:10px;padding:10px 18px;color:var(--testo);text-decoration:none;font-size:15px}
 nav a .ico{width:22px;text-align:center}
-nav a.on{background:#e7eef7;color:var(--blu);font-weight:600;border-left:3px solid var(--blu);padding-left:15px}
+nav a.on{background:#e8efe9;color:var(--blu);font-weight:600;border-left:3px solid var(--blu);padding-left:15px}
 main{flex:1;padding:18px;max-width:1100px;width:100%;padding-bottom:90px}
 h2{font-size:20px;margin:0 0 14px}
 h3{font-size:16px;margin:18px 0 8px}
@@ -40,7 +48,7 @@ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--linea);verti
 th{color:var(--grigio);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.click{cursor:pointer}
-tr.click:hover{background:#f0f4fa}
+tr.click:hover{background:#f1f4ef}
 .tab{overflow-x:auto}
 label{display:block;font-size:13px;color:var(--grigio);margin:8px 0 3px}
 input,select,textarea{width:100%;padding:9px 10px;border:1px solid #c5ccd7;border-radius:8px;font:inherit;background:#fff;color:var(--testo)}
@@ -52,7 +60,7 @@ input[type=checkbox]{width:auto;transform:scale(1.2)}
 .tag.no{background:#fde7e5;color:var(--rosso)}
 .tag.gr{background:#eceff3;color:var(--grigio)}
 .avviso{background:#fff4d6;border:1px solid #f0d58c;color:#5c4400;border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
-.info{background:#e7eef7;border:1px solid #c3d4ea;border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
+.info{background:#eef3ee;border:1px solid #c9d9cc;border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
 .filtri{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .filtri select,.filtri input{width:auto;min-width:130px}
 .tot td{font-weight:700;border-top:2px solid var(--testo)}
@@ -122,6 +130,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
 </head>
 <body>
 <header>
+  <span class="marchio"><img src="logo-gecom.png" alt=""></span>
   <h1>Fatture Agenti</h1>
   <span class="anno" id="hdrInfo"></span>
 </header>
@@ -146,7 +155,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.2.0';
+const VERSIONE = '0.3.0';
 
 const DEFAULT = {
   impostazioni: {
@@ -165,7 +174,7 @@ const DEFAULT = {
     noteFattura:'',
     progressivoXml:0,
     diciture:{},                   // testi personalizzati (vuoto = testo standard)
-    pdf:{modello:'classico',colore:'#1f4e79',logo:null,logoPos:'sinistra',logoAltezza:60,carattere:11,
+    pdf:{modello:'classico',colore:'#123b2f',logo:null,logoPos:'sinistra',logoAltezza:60,carattere:11,
          dettaglio:true,banca:true,scadenza:true,contatti:true,cortesia:true,piede:''}
   },
   mandanti:[], clienti:[], provvigioni:[], fatture:[],
@@ -187,6 +196,7 @@ function unisci(d){
   Object.assign(r.impostazioni, di);
   r.impostazioni.diciture=Object.assign({}, di.diciture||{});
   r.impostazioni.pdf=Object.assign(structuredClone(DEFAULT.impostazioni.pdf), di.pdf||{});
+  if(r.impostazioni.pdf.colore==='#1f4e79') r.impostazioni.pdf.colore='#123b2f'; // vecchio colore predefinito
   ['mandanti','clienti','provvigioni','fatture'].forEach(k=>r[k]=Array.isArray(d[k])?d[k]:[]);
   Object.assign(r.meta, d.meta||{});
   return r;
@@ -730,7 +740,7 @@ function dettaglioDi(f){
 // Pagina della fattura (stampa e anteprima). P = opzioni di aspetto.
 function htmlFattura(f, P){
   P = Object.assign({}, DEFAULT.impostazioni.pdf, P||{});
-  const a=f.agente, m=f.mandante, c=f.calc, col=P.colore||'#1f4e79';
+  const a=f.agente, m=f.mandante, c=f.calc, col=P.colore||'#123b2f';
   const nA=a.denominazione||[a.nome,a.cognome].filter(Boolean).join(' ');
   const R=v=>`<td class="n">${v}</td>`;
   const logo = P.logo?`<img src="${P.logo}" alt="" style="max-height:${num(P.logoAltezza)||60}px;max-width:260px">`:'';
@@ -1044,6 +1054,7 @@ function aiuto(){
   const faq=[
    ['Dove sono salvati i miei dati?','Solo su questo dispositivo, dentro il browser. Nessuno li vede e non vanno su internet. Per questo è importante fare spesso la <b>copia di sicurezza</b> (Altro → Crea copia) e salvarla su Google Drive.'],
    ['Come lo uso su PC, tablet e telefono?','Ogni dispositivo ha i suoi dati. Per passare da uno all\'altro: sul primo fai "Crea copia di sicurezza" e salvala su Google Drive; sull\'altro fai "Carica una copia" e scegli quel file. Lavora su un dispositivo alla volta.'],
+   ['Come installo l\'app sul telefono o sul tablet?','Apri https://gecomv.github.io/fatture-agenti/ con Chrome (Android) o Safari (iPhone/iPad) e dal menu scegli "Aggiungi a schermata Home" o "Installa app". Comparirà l\'icona Ge.Co.M. Poi l\'app funziona anche senza internet e si aggiorna da sola quando sei connesso.'],
    ['Da dove comincio?','1) Altro → I miei dati: inserisci P.IVA, codice fiscale e regime. 2) Mandanti: aggiungi le case che rappresenti. 3) Provvigioni: registra le provvigioni maturate (anche da file CSV). 4) Fatture: crea la fattura scegliendo mandante e periodo.'],
    ['Come vengono calcolati gli importi in fattura?','Imponibile = provvigioni. Regime ordinario: si aggiunge l\'IVA (22%); la mandante trattiene la ritenuta d\'acconto (23% sul 50% dell\'imponibile = 11,5%) e la tua quota Enasarco (8,5%). Regime forfettario o dei minimi: niente IVA né ritenuta, bollo da 2 € sopra 77,47 €; l\'Enasarco si trattiene comunque. Le percentuali si cambiano in "I miei dati"; le eccezioni per una singola mandante (estera, esente) nella scheda della mandante.'],
    ['Come registro gli accordi con una mandante?','Apri la mandante e, in "Accordi provvigionali", aggiungi le percentuali concordate (es. Linea base 8%, Promozioni 5%, Cliente X 4%) con eventuali note. Quando registri una provvigione scegli l\'accordo e l\'app calcola l\'importo dal venduto. Nelle "Note sul contratto" puoi scrivere le altre condizioni (star del credere, tempi di pagamento, premi).'],

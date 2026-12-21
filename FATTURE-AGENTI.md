@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.3)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -18,7 +18,10 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.2.0 (21/12/2026)
+## Stato – versione 0.3.0 (21/12/2026)
+- v0.3: icona dell'app e intestazione con il logo Ge.Co.M. (verde #123b2f, oro #96763e); colori dell'app
+  e colore predefinito del PDF adattati al logo. File: icon-192/512, icon-maskable-512, apple-touch-icon,
+  favicon, logo-gecom.png.
 - Mandanti con accordi provvigionali, note contratto, trattamento IVA, ritenuta sì/no, Enasarco sì/no.
 - Clienti. Provvigioni: accordo / % libera / importo a mano; controllo estratto conto; import CSV.
 - Regime agente: ordinario, forfettario, minimi; ritenuta sì/no.

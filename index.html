@@ -175,7 +175,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.9.2';
+const VERSIONE = '0.10.0';
 
 const DEFAULT = {
   impostazioni: {
@@ -317,7 +317,7 @@ function trimestriMandato(m, y){ // trimestri dell'anno y in cui il mandato è i
 }
 function minimaleMandante(mid, y){
   const i=S.impostazioni, m=mand(mid);
-  if(m && (m.enasarco===false || m.iva==='ue' || m.iva==='extraue')) return null;
+  if(m && (m.rapporto==='occasionale' || m.enasarco===false || m.iva==='ue' || m.iva==='extraue')) return null;
   const docs=S.fatture.filter(f=>f.mandanteId===mid && !f.annullata && annoCompetenza(f)===y && f.calc.enaSi!==false);
   const maturate=S.provvigioni.filter(p=>p.mandanteId===mid && anno(p.data)===y).reduce((s,p)=>s+num(p.provvigione),0);
   const fatturate=docs.reduce((s,f)=>s+segno(f)*(f.calc.provv||0),0);
@@ -376,7 +376,7 @@ function trattamento(i, m){
   else if(reg==='minimi') testoRit=dicitura('minimiRitenuta',i);
   else if(ritSi) testoRit=dicitura(num(i.ritenutaBase)===20?'ritenuta20':'ritenuta',i);
   else testoRit=dicitura('noRitenuta',i);
-  const enaSi = m.enasarco!==false && !(m.enasarco===undefined && (m.iva==='ue'||m.iva==='extraue'));
+  const enaSi = m.rapporto!=='occasionale' && m.enasarco!==false && !(m.enasarco===undefined && (m.iva==='ue'||m.iva==='extraue'));
   return {ivaSi, natura, testoIva, ritSi, testoRit, enaSi, regime:reg};
 }
 function calcola(righe, imp, mid, data, escludiId, mSnap, comp){
@@ -477,7 +477,7 @@ function home(){
 function mandanti(){
   const righe = S.mandanti.slice().sort((a,b)=>a.nome.localeCompare(b.nome)).map(m=>{
     const daF = S.provvigioni.filter(p=>p.mandanteId===m.id && !p.fatturaId).reduce((s,p)=>s+num(p.provvigione),0);
-    return `<tr class="click" onclick="formMandante('${m.id}')"><td><b>${esc(m.nome)}</b><div class="muted">${esc(m.comune||'')}</div></td><td class="nascondi-m">${esc(m.piva||'')}</td><td class="muted">${(m.accordi||[]).map(a=>esc(a.nome)+(a.percentuale!=null?' '+pc(a.percentuale):'')).join('<br>')}${m.iva&&m.iva!=='normale'?'<br><span class="tag gr">Senza IVA</span>':''}</td><td class="n">${eur(daF)}</td></tr>`;}).join('');
+    return `<tr class="click" onclick="formMandante('${m.id}')"><td><b>${esc(m.nome)}</b>${m.rapporto==='occasionale'?' <span class="tag gr">Occasionale</span>':''}<div class="muted">${esc(m.comune||'')}</div></td><td class="nascondi-m">${esc(m.piva||'')}</td><td class="muted">${(m.accordi||[]).map(a=>esc(a.nome)+(a.percentuale!=null?' '+pc(a.percentuale):'')).join('<br>')}${m.iva&&m.iva!=='normale'?'<br><span class="tag gr">Senza IVA</span>':''}</td><td class="n">${eur(daF)}</td></tr>`;}).join('');
   return `<h2>Case mandanti</h2>
   <div class="btns"><button class="btn" onclick="formMandante()">＋ Nuova mandante</button></div>
   <div class="card tab">${righe?`<table><tr><th>Mandante</th><th class="nascondi-m">P.IVA</th><th>Accordi</th><th class="n">Da fatturare</th></tr>${righe}</table>`:'<div class="vuoto">Nessuna mandante. Aggiungi la prima.</div>'}</div>`;
@@ -508,6 +508,9 @@ function formMandante(mid){
       <option value="extraue" ${iv==='extraue'?'selected':''}>Mandante extra UE – art. 7-ter</option>
       <option value="altro" ${iv==='altro'?'selected':''}>Altra esenzione (scrivo io la dicitura)</option></select></div>
     <div><label>Ritenuta d'acconto</label><select name="ritenuta"><option value="1" ${m.ritenuta!==false?'selected':''}>Applicata (se dovuta)</option><option value="0" ${m.ritenuta===false?'selected':''}>Non applicata</option></select></div>
+    <div><label>Tipo di rapporto</label><select name="rapporto" onchange="if(this.value==='occasionale'){document.querySelector('#modal [name=enasarco]').value='0';}">
+      <option value="mandato" ${m.rapporto!=='occasionale'?'selected':''}>Agenzia con mandato (Enasarco e FIRR)</option>
+      <option value="occasionale" ${m.rapporto==='occasionale'?'selected':''}>Occasionale, senza mandato (niente Enasarco e FIRR)</option></select></div>
     <div><label>Inizio mandato (se durante l'anno)</label><input type="date" name="inizioMandato" value="${esc(m.inizioMandato)}"></div>
     <div><label>Fine mandato (se cessato)</label><input type="date" name="fineMandato" value="${esc(m.fineMandato)}"></div>
     <div><label>Contributo Enasarco</label><select name="enasarco"><option value="1" ${m.enasarco!==false?'selected':''}>Trattenuto</option><option value="0" ${m.enasarco===false?'selected':''}>Non trattenuto</option></select></div>
@@ -541,9 +544,10 @@ function salvaMandante(mid){
   leggiAcc();
   const acc=accTmp.filter(a=>a.nome||a.percentuale!=null).map(a=>({...a,nome:a.nome||('Accordo '+pc(a.percentuale))}));
   const d={nome:val('nome'),piva:val('piva').replace(/\s/g,''),cf:val('cf').toUpperCase(),indirizzo:val('indirizzo'),cap:val('cap'),comune:val('comune'),provincia:val('provincia').toUpperCase(),nazione:(val('nazione')||'IT').toUpperCase(),codDest:val('codDest').toUpperCase(),pec:val('pec'),
-    iva:val('iva'),ritenuta:val('ritenuta')==='1',enasarco:val('enasarco')==='1',natura:val('natura'),dicituraIva:val('dicituraIva'),inizioMandato:val('inizioMandato'),fineMandato:val('fineMandato'),
+    iva:val('iva'),ritenuta:val('ritenuta')==='1',enasarco:val('enasarco')==='1',natura:val('natura'),dicituraIva:val('dicituraIva'),rapporto:val('rapporto')||'mandato',inizioMandato:val('inizioMandato'),fineMandato:val('fineMandato'),
     accordi:acc,percentuale:acc.length?acc[0].percentuale:null,note:val('note')};
   if(!d.nome) return alert('Inserisci la ragione sociale.');
+  if(d.rapporto==='occasionale') d.enasarco=false;
   if(d.iva==='altro' && !d.dicituraIva) return alert('Scrivi la dicitura dell\'esenzione IVA.');
   if(mid) Object.assign(mand(mid),d); else S.mandanti.push({id:uid(),...d});
   chiudiModal(); ridisegna();
@@ -722,7 +726,8 @@ function tabFatture(l){
 function fatture(){
   const l=S.fatture.filter(f=>(!filtroF.anno||anno(f.data)==filtroF.anno)&&(!filtroF.sdi||(filtroF.sdi==='nessuno'?!f.sdi:(f.sdi&&f.sdi.stato===filtroF.sdi)))).sort((a,b)=>b.data.localeCompare(a.data)||b.progressivo-a.progressivo);
   return `<h2>Fatture</h2>
-  <div class="btns"><button class="btn" onclick="nuovaFattura()">＋ Nuova fattura</button><button class="btn sec" onclick="document.getElementById('fileRic').click()">📥 Carica ricevute SdI</button></div>
+  <div class="btns"><button class="btn" onclick="nuovaFattura()">＋ Nuova fattura</button><button class="btn sec" onclick="document.getElementById('fileRic').click()">📥 Carica ricevute SdI</button><button class="btn sec" onclick="document.getElementById('fileImp').click()">📂 Importa fatture già inviate</button></div>
+  <input type="file" id="fileImp" accept=".xml,.p7m,.zip,application/zip,text/xml,application/xml,application/pkcs7-mime" multiple style="display:none" onchange="importaFatture([...this.files]);this.value=''">
   <input type="file" id="fileRic" accept=".xml,text/xml,application/xml" multiple style="display:none" onchange="caricaRicevute(this.files)">
   <div class="filtri"><select onchange="filtroF.anno=this.value;vai()"><option value="">Tutti gli anni</option>${opzAnni(filtroF.anno)}</select>
   <select onchange="filtroF.sdi=this.value;vai()">${[['','Tutti gli stati SdI'],['da inviare','SdI: da inviare'],['inviata','SdI: inviate, in attesa'],['scartata','SdI: scartate'],['consegnata','SdI: consegnate'],['non consegnata','SdI: messe a disposizione'],['nessuno','SdI: stato non indicato']].map(([v,t])=>`<option value="${v}" ${filtroF.sdi===v?'selected':''}>${t}</option>`).join('')}</select></div>
@@ -1038,6 +1043,7 @@ function causali(f){
 function progressivo5(n){ const ch='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let s=''; do{ s=ch[n%36]+s; n=Math.floor(n/36);}while(n>0); return s.padStart(5,'0'); }
 function scaricaXml(fid){
   const f=S.fatture.find(x=>x.id===fid), a=f.agente;
+  if(f.importata){ if(!f.xmlOriginale) return void alert('Questa fattura è stata importata da un file con più fatture: il file originale è sul portale.'); scarica(f.nomeFileOriginale||`fattura-${f.numero.replace(/\W+/g,'-')}.xml`, f.xmlOriginale, 'application/xml'); return f.nomeFileOriginale; }
   const manca=[];
   if(!a.piva) manca.push('tua partita IVA'); if(!a.cf) manca.push('tuo codice fiscale');
   if(!a.indirizzo||!a.cap||!a.comune) manca.push('tuo indirizzo completo (via, CAP, comune)');
@@ -1154,6 +1160,136 @@ async function caricaRicevute(files){
   salva(); vai(); alert(out.join('\n')||'Nessun file.');
 }
 
+/* ---------- IMPORTAZIONE DI FATTURE GIÀ INVIATE (file del portale: .xml, .xml.p7m, .zip) ---------- */
+const latin1=b=>{ let t=''; for(let i=0;i<b.length;i+=8192) t+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return t; };
+function decodifica(b){ const testa=latin1(b.subarray(0,200)); const enc=(testa.match(/encoding=["']([\w-]+)["']/i)||[])[1]||'utf-8';
+  let t; try{ t=new TextDecoder(enc).decode(b); }catch(e){ t=new TextDecoder('utf-8').decode(b); } return t.replace(/^\uFEFF/,''); }
+// .p7m (busta di firma): raccolgo i blocchi OCTET STRING e ne estraggo il testo XML
+function octetDaBer(b){
+  const out=[];
+  function giro(pos,fine){
+    while(pos<fine){
+      const tag=b[pos++]; if(tag===0 && b[pos]===0) return pos+1; // fine di lunghezza indefinita
+      if((tag&0x1f)===0x1f) while(b[pos++]&0x80);
+      let len=b[pos++], indef=false;
+      if(len===0x80){ indef=true; } else if(len&0x80){ const n=len&0x7f; len=0; for(let k=0;k<n;k++) len=len*256+b[pos++]; }
+      if(tag&0x20){ if(indef) pos=giro(pos,fine); else { giro(pos,pos+len); pos+=len; } }
+      else { if(tag===0x04) out.push(b.subarray(pos,pos+len)); pos+=len; }
+    }
+    return pos;
+  }
+  giro(0,b.length);
+  const tot=new Uint8Array(out.reduce((s,x)=>s+x.length,0)); let o=0; out.forEach(x=>{tot.set(x,o);o+=x.length;}); return tot;
+}
+function xmlDaBytes(b){
+  let t=latin1(b.subarray(0,40)).replace(/^\xEF\xBB\xBF/,'').trim();
+  if(t.startsWith('<')) return decodifica(b);
+  if(/^MI/.test(t)){ const bin=atob(latin1(b).replace(/[^A-Za-z0-9+/=]/g,'')); b=Uint8Array.from(bin,c=>c.charCodeAt(0)); }
+  if(b[0]!==0x30) return null;
+  const c=octetDaBer(b), l=latin1(c), i=l.indexOf('<?xml')>=0?l.indexOf('<?xml'):l.search(/<(\w+:)?FatturaElettronica[\s>]/);
+  const m=[...l.matchAll(/<\/(\w+:)?FatturaElettronica>/g)].pop();
+  if(i<0||!m) return null;
+  return decodifica(c.subarray(i, m.index+m[0].length));
+}
+async function unzip(b){
+  const dv=new DataView(b.buffer,b.byteOffset,b.byteLength), out=[]; let e=b.length-22;
+  while(e>=0 && dv.getUint32(e,true)!==0x06054b50) e--;
+  if(e<0) throw new Error('zip non leggibile');
+  let p=dv.getUint32(e+16,true); const n=dv.getUint16(e+10,true);
+  for(let k=0;k<n;k++){
+    const metodo=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), xl=dv.getUint16(p+30,true), cl=dv.getUint16(p+32,true), loc=dv.getUint32(p+42,true);
+    const nome=new TextDecoder().decode(b.subarray(p+46,p+46+nl)); p+=46+nl+xl+cl;
+    if(nome.endsWith('/')) continue;
+    const ini=loc+30+dv.getUint16(loc+26,true)+dv.getUint16(loc+28,true), dati=b.subarray(ini,ini+csize);
+    let piatti=dati;
+    if(metodo===8) piatti=new Uint8Array(await new Response(new Blob([dati]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    else if(metodo!==0) continue;
+    out.push({nome:nome.split('/').pop(), b:piatti});
+  }
+  return out;
+}
+async function fileXml(nome,b){
+  if(b[0]===0x50&&b[1]===0x4b&&b[2]===3&&b[3]===4){ const l=[]; for(const x of await unzip(b)) l.push(...await fileXml(x.nome,x.b)); return l; }
+  const t=xmlDaBytes(b); return t?[{nome:nome.replace(/\.p7m$/i,''),testo:t}]:[{nome,errore:'non è un file XML di fattura'}];
+}
+// Legge un file FatturaPA e restituisce i documenti (uno per corpo)
+function leggiFatturaPA(testo){
+  const d=new DOMParser().parseFromString(testo,'application/xml');
+  if(d.getElementsByTagName('parsererror').length || d.documentElement.localName!=='FatturaElettronica') return null;
+  const g=(el,n)=>{ const e=el&&el.getElementsByTagName(n)[0]; return e?e.textContent.trim():''; }, tutti=(el,n)=>el?[...el.getElementsByTagName(n)]:[];
+  const H=d.getElementsByTagName('FatturaElettronicaHeader')[0], ced=g(H,'CedentePrestatore')!==''?H.getElementsByTagName('CedentePrestatore')[0]:null, ces=H.getElementsByTagName('CessionarioCommittente')[0];
+  const idIva=ces&&ces.getElementsByTagName('IdFiscaleIVA')[0], sede=ces&&ces.getElementsByTagName('Sede')[0];
+  const cliente={nome:g(ces,'Denominazione')||`${g(ces,'Nome')} ${g(ces,'Cognome')}`.trim(), paese:g(idIva,'IdPaese')||'IT', piva:g(idIva,'IdCodice'), cf:g(ces,'CodiceFiscale'),
+    indirizzo:`${g(sede,'Indirizzo')} ${g(sede,'NumeroCivico')}`.trim(), cap:g(sede,'CAP'), comune:g(sede,'Comune'), provincia:g(sede,'Provincia'), nazione:g(sede,'Nazione')||'IT',
+    codDest:g(H,'CodiceDestinatario'), pec:g(H,'PECDestinatario')};
+  const mio={piva:g(ced&&ced.getElementsByTagName('IdFiscaleIVA')[0],'IdCodice'), cf:g(ced,'CodiceFiscale')};
+  return tutti(d,'FatturaElettronicaBody').map(B=>{
+    const dg=B.getElementsByTagName('DatiGeneraliDocumento')[0], col=B.getElementsByTagName('DatiFattureCollegate')[0];
+    const rit=tutti(dg,'DatiRitenuta').map(r=>({tipo:g(r,'TipoRitenuta'),importo:num(g(r,'ImportoRitenuta')),aliquota:num(g(r,'AliquotaRitenuta'))}));
+    const linee=tutti(B,'DettaglioLinee').map(l=>({descrizione:g(l,'Descrizione'),importo:num(g(l,'PrezzoTotale')),natura:g(l,'Natura')}));
+    return {tipo:g(dg,'TipoDocumento'), data:g(dg,'Data'), numero:g(dg,'Numero'), totaleDoc:num(g(dg,'ImportoTotaleDocumento')),
+      causale:tutti(dg,'Causale').map(x=>x.textContent.trim()).join(' '), rit, linee,
+      imposta:tutti(B,'DatiRiepilogo').reduce((s,r)=>s+num(g(r,'Imposta')),0),
+      scadenza:g(B,'DataScadenzaPagamento'), pagamento:tutti(B,'DettaglioPagamento').reduce((s,r)=>s+num(g(r,'ImportoPagamento')),0),
+      collegata:col?{numero:g(col,'IdDocumento'),data:g(col,'Data')}:null, cliente, mio};
+  });
+}
+function fatturaDaImport(x, nomeFile, testo, unico, pagate, rep){
+  const i=S.impostazioni, nc=x.tipo==='TD04';
+  if(x.tipo!=='TD01'&&!nc){ rep.altro.push(`${x.numero}: tipo ${x.tipo} non gestito`); return; }
+  if(i.piva && x.mio.piva && x.mio.piva!==i.piva){ rep.altro.push(`${x.numero}: emessa da un'altra partita IVA (${x.mio.piva}), saltata`); return; }
+  if(S.fatture.some(f=>(f.tipo||'TD01')===x.tipo && f.numero===x.numero && f.data===x.data)){ rep.doppie.push(x.numero); return; }
+  const C=x.cliente, chiave=(C.piva||'').replace(/^IT/,'');
+  let m=S.mandanti.find(mm=>(chiave && (mm.piva||'').replace(/^[A-Z]{2}/,'')===chiave) || (C.cf && mm.cf===C.cf));
+  const rit=r2(x.rit.filter(r=>r.tipo==='RT01'||r.tipo==='RT02').reduce((s,r)=>s+r.importo,0)), ena=r2(x.rit.filter(r=>r.tipo==='RT04').reduce((s,r)=>s+r.importo,0));
+  const aliqEna=(x.rit.find(r=>r.tipo==='RT04')||{}).aliquota||num(i.enasarcoAgente)||8.5;
+  const nat=(x.linee.find(l=>l.natura&&l.natura!=='N1')||{}).natura||null;
+  if(!m){
+    m={id:uid(), nome:C.nome||'?', piva:C.paese!=='IT'&&C.piva?C.paese+C.piva:C.piva, cf:C.cf, indirizzo:C.indirizzo, cap:C.cap, comune:C.comune, provincia:C.provincia, nazione:C.nazione, codDest:C.codDest, pec:C.pec,
+      iva: nat==='N2.1'?(C.nazione!=='IT'?'ue':'normale'):'normale', ritenuta: rit>0, enasarco: ena>0, rapporto: ena>0||C.nazione!=='IT'?'mandato':'occasionale', accordi:[], note:'Creata importando le fatture dallo SdI: controlla i dati.'};
+    S.mandanti.push(m); rep.nuove.push(`${m.nome} (${m.rapporto==='occasionale'?'occasionale, senza Enasarco':m.enasarco?'con mandato Enasarco':'con mandato, estera senza Enasarco'})`);
+  }
+  const bolloL=x.linee.filter(l=>l.natura==='N1'&&/bollo/i.test(l.descrizione)), righeL=x.linee.filter(l=>!bolloL.includes(l));
+  const provv=r2(righeL.reduce((s,l)=>s+l.importo,0)), bolloAdd=r2(bolloL.reduce((s,l)=>s+l.importo,0)), iva=r2(x.imposta);
+  const totale=r2(x.totaleDoc||provv+iva+bolloAdd), netto=r2(x.pagamento||totale-rit-ena);
+  const calc={provv, iva, ritenuta:rit, baseEnasarco:ena?r2(ena*100/aliqEna):0, enasarco:ena, bollo:bolloAdd?2:0, bolloAddebitato:bolloAdd, totale, netto,
+    forfettario:!iva, ivaSi:iva>0, natura:nat, regime:i.regime, ritSi:rit>0, enaSi:ena>0, compEna:anno(x.data), massimale:0, massimaleFonte:'importata', usatoPrima:0};
+  const f={id:uid(), tipo:x.tipo, progressivo:parseInt((x.numero.match(/\d+/)||['0'])[0],10), numero:x.numero, data:x.data, mandanteId:m.id, mandante:structuredClone(m), agente:structuredClone(i),
+    righe:righeL.map(l=>({tipo:'provv',descrizione:l.descrizione,importo:l.importo})).concat(bolloL.map(l=>({tipo:'bollo',descrizione:l.descrizione,importo:l.importo}))),
+    calc, diciture:x.causale?[x.causale]:[], dettaglio:[], provvigioniIds:[], note:'', scadenza:x.scadenza||x.data,
+    pagata:!nc&&pagate, dataPagamento:!nc&&pagate?(x.scadenza||x.data):null, annullata:false, creata:new Date().toISOString(),
+    importata:true, nomeFileOriginale:nomeFile, xmlOriginale:unico?testo:null, sdi:{stato:'consegnata',nota:'importata dallo SdI',file:nomeFile,storia:[]}};
+  if(nc){ const o=x.collegata&&S.fatture.find(z=>!isNC(z)&&z.numero===x.collegata.numero&&(!x.collegata.data||z.data===x.collegata.data));
+    if(o){ f.rif={id:o.id,numero:o.numero,data:o.data}; f.stornoTotale=provv>=o.calc.provv-0.004; } }
+  else { const pid=uid(); S.provvigioni.push({id:pid,data:x.data,mandanteId:m.id,provvigione:provv,modo:'manuale',riferimento:`Fattura ${x.numero} (importata)`,fatturaId:f.id}); f.provvigioniIds=[pid]; }
+  S.fatture.push(f); rep.ok.push(`${nc?'Nota di credito':'Fattura'} ${x.numero} del ${dataIt(x.data)} – ${m.nome} – ${eur(provv)}`);
+}
+async function importaFatture(files){
+  if(!files||!files.length) return;
+  if(!S.impostazioni.piva) return alert('Prima inserisci la tua partita IVA in Altro → I miei dati: serve a riconoscere le tue fatture.');
+  const pagate=confirm('Le fatture che stai importando sono già state incassate?\n\nOK = sì, segnale come pagate\nAnnulla = no, restano "da incassare"');
+  const rep={ok:[],doppie:[],nuove:[],altro:[]}, docs=[];
+  for(const file of files){
+    let l; try{ l=await fileXml(file.name,new Uint8Array(await file.arrayBuffer())); }catch(e){ rep.altro.push(file.name+': '+e.message); continue; }
+    for(const x of l){
+      if(x.errore){ if(!/_(RC|NS|MC|MT|AT|NE|DT|EC|SE)_/i.test(x.nome)) rep.altro.push(x.nome+': '+x.errore); continue; }
+      const corpi=leggiFatturaPA(x.testo);
+      if(!corpi){ if(!/_(RC|NS|MC|MT|AT|NE|DT|EC|SE)_/i.test(x.nome)) rep.altro.push(x.nome+': non è una fattura elettronica'); continue; }
+      corpi.forEach(c=>docs.push({c,nome:x.nome,testo:x.testo,unico:corpi.length===1}));
+    }
+  }
+  docs.sort((a,b)=>(a.c.tipo==='TD04')-(b.c.tipo==='TD04')||a.c.data.localeCompare(b.c.data));
+  docs.forEach(d=>fatturaDaImport(d.c,d.nome,d.testo,d.unico,pagate,rep));
+  salva(); vai();
+  apriModal(`<h2>Importazione completata</h2>
+   <p><b>${rep.ok.length}</b> ${rep.ok.length===1?'documento importato':'documenti importati'}${rep.doppie.length?`, ${rep.doppie.length} già presenti (saltati)`:''}.</p>
+   ${rep.nuove.length?`<div class="avviso"><b>Nuove mandanti/committenti create:</b><br>${rep.nuove.map(esc).join('<br>')}<br>Controlla i loro dati in <a href="#mandanti">Mandanti</a>, soprattutto il <b>tipo di rapporto</b>: l'ho dedotto dalla presenza dell'Enasarco nella fattura.</div>`:''}
+   ${rep.altro.length?`<div class="avviso"><b>Non importati:</b><br>${rep.altro.map(esc).join('<br>')}</div>`:''}
+   ${rep.ok.length?`<details><summary>Elenco</summary><p class="muted">${rep.ok.map(esc).join('<br>')}</p></details>`:''}
+   <p class="muted">Le fatture importate risultano "SdI: consegnata", con il file originale; per ognuna ho creato la provvigione corrispondente (già fatturata), così Riepiloghi, Enasarco e FIRR tornano.</p>
+   <div class="btns"><button class="btn" onclick="chiudiModal()">Chiudi</button></div>`);
+}
+
 /* ---------- RIEPILOGHI ---------- */
 function riepiloghi(){
   const i=S.impostazioni;
@@ -1164,7 +1300,7 @@ function riepiloghi(){
   const righe=ids.map(mid=>{
     const ff=f.filter(x=>x.mandanteId===mid), pp=p.filter(x=>x.mandanteId===mid);
     const r={nome:mand(mid)?.nome||ff[0]?.mandante.nome||'?',mat:pp.reduce((s,x)=>s+num(x.provvigione),0),fat:ff.reduce((s,x)=>s+segno(x)*x.calc.provv,0),ena:ff.reduce((s,x)=>s+segno(x)*x.calc.enasarco,0),rit:ff.reduce((s,x)=>s+segno(x)*x.calc.ritenuta,0),inc:ff.filter(x=>!isNC(x)&&x.pagata).reduce((s,x)=>s+residuo(x),0)};
-    r.firr=firr(r.mat,i.tipoAgente);
+    const mm=mand(mid); r.firr = mm && (mm.rapporto==='occasionale'||mm.enasarco===false||mm.iva==='ue'||mm.iva==='extraue') ? 0 : firr(r.mat,i.tipoAgente);
     Object.keys(tot).forEach(k=>tot[k]+=r[k]);
     const M=massimaleDi(annoSel), usato=r2(enasarcoGiaUsato(mid,annoSel,null));
     const mx = M.valore&&usato>0 ? `<div class="muted">massimale: ${eur(usato)}</div><div class="muted">su ${eur(M.valore)}</div>${usato>=M.valore-0.004?'<span class="tag ok">Massimale raggiunto</span>':''}` : '';
@@ -1507,7 +1643,7 @@ function elencoScadenze(y){
   // FIRR sull'anno: provvigioni maturate per mandante (come nei Riepiloghi)
   const mm=[...new Set(S.provvigioni.filter(p=>anno(p.data)===y).map(p=>p.mandanteId))];
   mm.forEach(mid=>{
-    const m=mand(mid); if(m && (m.enasarco===false || m.iva==='ue' || m.iva==='extraue')) return;
+    const m=mand(mid); if(m && (m.rapporto==='occasionale' || m.enasarco===false || m.iva==='ue' || m.iva==='extraue')) return;
     const prov=r2(S.provvigioni.filter(p=>p.mandanteId===mid&&anno(p.data)===y).reduce((s,p)=>s+num(p.provvigione),0));
     if(prov<=0) return;
     out.push({key:`firr-${y}-${mid}`,tipo:'FIRR',titolo:`Accantonamento FIRR ${y}`,mid,nome:m?.nome||'?',scadenza:`${y+1}-03-31`,base:prov,totale:firr(prov,i.tipoAgente)});
@@ -1650,6 +1786,8 @@ function aiuto(){
    ['Ho sbagliato una fattura, cosa faccio?','Se NON l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI, apri la fattura e premi "Nota di credito": storno totale (e poi rifai la fattura giusta) oppure parziale.'],
    ['Come funziona la nota di credito?','Apri la fattura e premi "Nota di credito". Totale: annulla tutta la fattura (o quello che resta) e, se vuoi, rimette le provvigioni "da fatturare" per rifare la fattura giusta. Parziale: scrivi l\'imponibile da stornare (es. provvigione di un ordine annullato); IVA, ritenuta ed Enasarco si ricalcolano con le stesse percentuali della fattura. Le note hanno una numerazione propria (NC1/2026, NC2/2026…), PDF e file XML (tipo TD04, collegato alla fattura). Nei riepiloghi gli importi vengono sottratti. Fai verificare al commercialista le prime note.'],
    ['Come cerco qualcosa?','Tocca la lente 🔍 in alto a destra e scrivi: nome di un cliente o di una mandante, numero di fattura o di ordine, un importo (es. 248,00) o una data (es. 20/02/2026). Con più parole trovi solo ciò che le contiene tutte. Tocca un risultato per aprirlo.'],
+   ['Come importo le fatture già inviate allo SdI?','Sul portale "Fatture e Corrispettivi" (SPID) vai nella consultazione delle <b>fatture emesse</b>, scegli il periodo, seleziona le fatture e scaricale (file .xml, .p7m o un .zip con tutte). Poi nell\'app: <b>Fatture → 📂 Importa fatture già inviate</b> e scegli i file (anche tutti insieme). L\'app salta quelle già presenti e quelle non emesse da te, crea le mandanti/committenti che mancano e, per ogni fattura, la provvigione corrispondente. Controlla poi in Mandanti il tipo di rapporto di quelle nuove.'],
+   ['Ho clienti senza mandato Enasarco (prestazioni occasionali): come faccio?','Nella scheda della mandante scegli <b>Tipo di rapporto: Occasionale, senza mandato</b>. Per lei l\'app non calcola Enasarco, FIRR, minimale e massimale; la ritenuta d\'acconto resta (se applicata). Le fatture si fanno come le altre: con le provvigioni registrate o con "Altre righe" (es. "Compenso per intermediazione occasionale"). Fai verificare al commercialista la dicitura e la causale della ritenuta.'],
    ['Come funziona il salvataggio su Google Drive?','In <b>Altro → Google Drive automatico</b> premi "Collega Google Drive" e accetta con il tuo account Google (una volta per dispositivo). Da quel momento ogni modifica si salva da sola nel file "fatture-agenti-dati.json" della cartella "Fatture Agenti" del tuo Drive, e quando apri l\'app su un altro dispositivo collegato trovi i dati aggiornati. Ogni giorno resta anche una copia (ultime 30). L\'icona in alto dice lo stato: ☁️ tutto salvato, 🔄 salvataggio in corso, 📴 senza internet (salva appena torna la linea), ⚠️ tocca lo schermo o "Ricollega" in Altro. Se modifichi gli stessi dati su due dispositivi senza internet, l\'app ti chiede quali tenere e salva l\'altra versione come copia. L\'app vede solo i file che ha creato lei, non il resto del tuo Drive.'],
    ['Come invio la fattura allo SdI?','Apri la fattura e premi <b>📤 Invia allo SdI</b>: la guida ti fa scaricare il file XML e aprire il portale gratuito "Fatture e Corrispettivi" dell\'Agenzia delle Entrate (entri con SPID), dove carichi il file. Poi premi "Ho inviato il file". Quando sul portale vedi l\'esito, segnalo nella fattura (Consegnata, Messa a disposizione o Scartata) oppure scarica la ricevuta .xml e caricala con <b>📥 Carica ricevute SdI</b> nella pagina Fatture. Una fattura va inviata entro 12 giorni dalla sua data: la pagina iniziale ti ricorda quelle da inviare. L\'invio automatico con un intermediario arriverà più avanti.'],
    ['La fattura è stata scartata: cosa faccio?','Per il Fisco una fattura scartata non è emessa. Leggi il motivo (codice errore) nella ricevuta, correggi i dati sbagliati (tuoi o della mandante), apri la fattura e premi <b>🔄 Prepara nuovo invio</b>: aggiorno i dati e creo un file con nome nuovo. Reinviala entro 5 giorni dallo scarto, con lo stesso numero e la stessa data. "Messa a disposizione" invece non è un errore: la fattura è emessa e la mandante la trova nella sua area riservata; avvisala.'],

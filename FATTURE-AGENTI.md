@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.9.1)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.10.0)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -19,7 +19,12 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.9.0 (21/12/2026)
+## Stato – versione 0.10.0 (21/12/2026)
+- v0.10: IMPORTA FATTURE GIÀ INVIATE (Fatture → Importa): file del portale .xml, .xml.p7m (anche a blocchi), .zip.
+  Salta doppie e fatture di altre P.IVA; crea mandanti mancanti (rapporto dedotto: RT04 = mandato, estera =
+  mandato senza Enasarco, altrimenti occasionale), una provvigione già fatturata per fattura, NC collegate,
+  stato SdI "consegnata", XML originale conservato. TIPO DI RAPPORTO nella mandante: "occasionale, senza
+  mandato" = niente Enasarco, FIRR, minimale, massimale. Prova: tests/importa.js (da prova.js, usa openssl/zip).
 - v0.9: GOOGLE DRIVE AUTOMATICO (solo web app, niente APK, niente Supabase). Accesso Google (Google Identity
   Services, permesso drive.file); file "fatture-agenti-dati.json" nella cartella "Fatture Agenti" + copia al
   giorno (ultime 30). Salva 3 s dopo ogni modifica, legge all'apertura/al ritorno nell'app/al ritorno della linea.
@@ -74,12 +79,14 @@ Copyright Vincenzo Muià – file LICENSE.
 ## Da verificare col commercialista
 - Testi delle diciture; bollo ed Enasarco con mandanti estere; causale ritenuta (Q mono / R pluri).
 - Note di credito: numerazione separata NC (ok?), bollo sulle note senza IVA.
+- Rapporti occasionali senza mandato: ritenuta (causale) e diciture.
 - SdI: nome file (IT+P.IVA), reinvio dopo scarto con stesso numero/data.
 - Minimale: integrazione divisa a metà agente/mandante e calcolo per trimestri.
 
 ## Da fare – Vincenzo
 - 21/12: app installata e in uso con i dati reali (dati di esempio cancellati).
-1. 21/12: Drive collegato sul primo dispositivo (cartella creata). Collegare anche gli altri dispositivi.
+1. 21/12: Drive collegato sul primo dispositivo. Collegare anche gli altri dispositivi.
+   Importare le fatture 2026 scaricate dal portale e controllare il tipo di rapporto delle mandanti.
 2. Far controllare al commercialista la prima fattura vera (PDF + XML) e le diciture, prima di inviarla.
 3. Da gennaio 2027: inserire massimale e minimale Enasarco 2027 in "I miei dati" quando pubblicato.
 4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.

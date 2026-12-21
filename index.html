@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#123b2f">
+<meta name="theme-color" content="#4a3418">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
   Vedi il file LICENSE.
 -->
 <style>
-:root{--blu:#123b2f;--blu2:#1d5644;--oro:#96763e;--sfondo:#f6f5f0;--carta:#fff;--testo:#1c2621;--grigio:#69736d;--linea:#e0ded5;--verde:#1d7a46;--rosso:#b3261e;--giallo:#9a6700;--r:10px}
+:root{--blu:#4a3418;--blu2:#6b4c22;--oro:#a68a55;--sfondo:#f7f4ee;--carta:#fff;--testo:#2b2318;--grigio:#75695a;--linea:#e6dfd2;--verde:#1d7a46;--rosso:#b3261e;--giallo:#9a6700;--r:10px}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--sfondo);color:var(--testo);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{background:var(--blu);color:#fff;border-bottom:3px solid var(--oro);padding:10px 16px;padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
@@ -34,7 +34,7 @@ header .anno{margin-left:auto;font-size:13px;opacity:.9}
 nav{background:var(--carta);border-right:1px solid var(--linea);width:210px;padding:10px 0;flex-shrink:0}
 nav a{display:flex;align-items:center;gap:10px;padding:10px 18px;color:var(--testo);text-decoration:none;font-size:15px}
 nav a .ico{width:22px;text-align:center}
-nav a.on{background:#e8efe9;color:var(--blu);font-weight:600;border-left:3px solid var(--blu);padding-left:15px}
+nav a.on{background:#f1e8d8;color:var(--blu);font-weight:600;border-left:3px solid var(--blu);padding-left:15px}
 main{flex:1;min-width:0;padding:18px;max-width:1100px;width:100%;padding-bottom:90px}
 h2{font-size:20px;margin:0 0 14px}
 h3{font-size:16px;margin:18px 0 8px}
@@ -53,10 +53,11 @@ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--linea);verti
 th{color:var(--grigio);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.click{cursor:pointer}
-tr.click:hover{background:#f1f4ef}
+tr.click:hover{background:#f6f0e6}
+.avviso a,.info a{color:inherit;font-weight:600}
 .tab{overflow-x:auto}
 label{display:block;font-size:13px;color:var(--grigio);margin:8px 0 3px}
-input,select,textarea{width:100%;padding:9px 10px;border:1px solid #c5ccd7;border-radius:8px;font:inherit;background:#fff;color:var(--testo)}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid #d3c8b6;border-radius:8px;font:inherit;background:#fff;color:var(--testo)}
 input[type=checkbox]{width:auto;transform:scale(1.2)}
 .griglia{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
 .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;margin:1px 0}
@@ -65,9 +66,9 @@ input[type=checkbox]{width:auto;transform:scale(1.2)}
 .tag.ok{background:#e3f3ea;color:var(--verde)}
 .tag.att{background:#fff4d6;color:var(--giallo)}
 .tag.no{background:#fde7e5;color:var(--rosso)}
-.tag.gr{background:#eceff3;color:var(--grigio)}
+.tag.gr{background:#efebe4;color:var(--grigio)}
 .avviso{background:#fff4d6;border:1px solid #f0d58c;color:#5c4400;border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
-.info{background:#eef3ee;border:1px solid #c9d9cc;border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
+.info{background:#f4eee3;border:1px solid #dccfb8;border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
 .filtri{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .filtri select,.filtri input{width:auto;min-width:130px}
 .tot td{font-weight:700;border-top:2px solid var(--testo)}
@@ -111,7 +112,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
   #stampa{display:block;padding:0;font-size:12px;color:#000}
   @page{margin:16mm}
 }
-.anteprima{background:#e9edf2;padding:10px;border-radius:8px;overflow:auto;max-height:70vh}
+.anteprima{background:#ece6dc;padding:10px;border-radius:8px;overflow:auto;max-height:70vh}
 .anteprima .foglio{background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.15);padding:28px;max-width:800px;margin:0 auto}
 .foglio{color:#000;font-family:Helvetica,Arial,sans-serif;line-height:1.35}
 .foglio table{width:100%;border-collapse:collapse;font-size:1em}
@@ -175,7 +176,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.10.0';
+const VERSIONE = '0.11.0';
 
 const DEFAULT = {
   impostazioni: {
@@ -197,7 +198,7 @@ const DEFAULT = {
     noteFattura:'',
     progressivoXml:0,
     diciture:{},                   // testi personalizzati (vuoto = testo standard)
-    pdf:{modello:'classico',colore:'#123b2f',logo:null,logoPos:'sinistra',logoAltezza:60,carattere:11,
+    pdf:{modello:'classico',colore:'#5c4019',logo:null,logoPos:'sinistra',logoAltezza:60,carattere:11,
          dettaglio:true,banca:true,scadenza:true,contatti:true,cortesia:true,piede:''}
   },
   mandanti:[], clienti:[], provvigioni:[], fatture:[], verifiche:{},
@@ -228,7 +229,7 @@ function unisci(d){
   r.impostazioni.enasarcoMassimali=Object.assign({}, di.enasarcoMassimali||{});
   r.impostazioni.enasarcoMinimali=Object.assign({}, di.enasarcoMinimali||{});
   if(num(di.enasarcoMassimale)>0 && !r.impostazioni.enasarcoMassimali[new Date().getFullYear()]) r.impostazioni.enasarcoMassimali[new Date().getFullYear()]=num(di.enasarcoMassimale); // vecchia impostazione unica
-  if(r.impostazioni.pdf.colore==='#1f4e79') r.impostazioni.pdf.colore='#123b2f'; // vecchio colore predefinito
+  if(['#1f4e79','#123b2f'].includes(r.impostazioni.pdf.colore)) r.impostazioni.pdf.colore='#5c4019'; // vecchi colori predefiniti -> colore del nuovo logo
   ['mandanti','clienti','provvigioni','fatture'].forEach(k=>r[k]=Array.isArray(d[k])?d[k]:[]);
   r.verifiche = (d.verifiche && typeof d.verifiche==='object') ? d.verifiche : {};
   Object.assign(r.meta, d.meta||{});
@@ -939,7 +940,7 @@ function dettaglioDi(f){
 // Pagina della fattura (stampa e anteprima). P = opzioni di aspetto.
 function htmlFattura(f, P){
   P = Object.assign({}, DEFAULT.impostazioni.pdf, P||{});
-  const a=f.agente, m=f.mandante, c=f.calc, col=P.colore||'#123b2f';
+  const a=f.agente, m=f.mandante, c=f.calc, col=P.colore||'#5c4019';
   const nA=a.denominazione||[a.nome,a.cognome].filter(Boolean).join(' ');
   const R=v=>`<td class="n">${v}</td>`;
   const rifNC = isNC(f)&&f.rif ? ` – a storno ${f.stornoTotale?'totale':'parziale'} della fattura n. ${esc(f.rif.numero)} del ${dataIt(f.rif.data)}` : '';
@@ -1721,7 +1722,7 @@ function aspetto(){
     <div><label>Dimensione testo</label>${sel('carattere',[[9,'Piccolo'],[10,'Medio-piccolo'],[11,'Normale'],[12,'Grande']])}</div>
     <div><label>Posizione logo</label>${sel('logoPos',[['sinistra','A sinistra'],['centro','Al centro'],['destra','A destra']])}</div>
     <div><label>Altezza logo</label>${sel('logoAltezza',[[40,'Piccolo'],[60,'Medio'],[90,'Grande']])}</div>
-    <div><label>Logo (immagine PNG o JPG)</label><input type="file" accept="image/*" onchange="caricaLogo(this.files[0])"></div>
+    <div><label>Logo (immagine PNG o JPG)</label><input type="file" accept="image/*" onchange="caricaLogo(this.files[0])"><button class="btn sec pic" style="margin-top:6px" onclick="fetch('logo-gecom.png').then(r=>r.blob()).then(caricaLogo).catch(()=>alert('Logo non disponibile senza internet.'))">Usa il logo Ge.Co.M.</button></div>
   </div>
   ${P.logo?`<div class="btns"><img src="${P.logo}" style="max-height:50px;border:1px solid var(--linea);padding:4px;border-radius:6px;background:#fff"><button class="btn rosso pic" onclick="S.impostazioni.pdf.logo=null;ridisegna()">Togli logo</button></div>`:''}
   <h3>Cosa mostrare</h3>

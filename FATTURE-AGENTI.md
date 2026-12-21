@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.10.0)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.11.0)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -19,7 +19,11 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.10.0 (21/12/2026)
+## Stato – versione 0.11.0 (21/12/2026)
+- v0.11: NUOVO LOGO Ge.Co.M. "Vincenzo Muià" (PNG trasparente; icone 192/512/favicon trasparenti, maskable e
+  apple-touch su bianco). Colori dell'app dal logo: marrone #4a3418, oro #a68a55, fondo #f7f4ee; colore PDF
+  predefinito #5c4019 (i vecchi predefiniti vengono convertiti). Pulsante "Usa il logo Ge.Co.M." in Aspetto.
+  Tolte dal repository vecchie schermate di prova (solo dati di esempio).
 - v0.10: IMPORTA FATTURE GIÀ INVIATE (Fatture → Importa): file del portale .xml, .xml.p7m (anche a blocchi), .zip.
   Salta doppie e fatture di altre P.IVA; crea mandanti mancanti (rapporto dedotto: RT04 = mandato, estera =
   mandato senza Enasarco, altrimenti occasionale), una provvigione già fatturata per fattura, NC collegate,
@@ -64,9 +68,6 @@ Copyright Vincenzo Muià – file LICENSE.
   Fatture con residuo da incassare / "Stornata"; riepiloghi, Enasarco massimale e CSV sottraggono le note.
 - v0.3.1: elenchi di provvigioni e fatture leggibili anche su telefoni piccoli (stato sotto l'importo, data sotto il nome).
   Provato a 320 e 412 pixel di larghezza: niente sporge.
-- v0.3: icona dell'app e intestazione con il logo Ge.Co.M. (verde #123b2f, oro #96763e); colori dell'app
-  e colore predefinito del PDF adattati al logo. File: icon-192/512, icon-maskable-512, apple-touch-icon,
-  favicon, logo-gecom.png.
 - Mandanti con accordi provvigionali, note contratto, trattamento IVA, ritenuta sì/no, Enasarco sì/no.
 - Clienti. Provvigioni: accordo / % libera / importo a mano; controllo estratto conto; import CSV.
 - Regime agente: ordinario, forfettario, minimi; ritenuta sì/no.

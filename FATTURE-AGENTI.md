@@ -13,7 +13,7 @@ Copyright Vincenzo Muià – file LICENSE.
 ## Decisioni
 - Uso personale. Deve funzionare su PC, tablet e telefono.
 - App in un solo file (index.html), dati nel browser del dispositivo; passaggio tra dispositivi con la copia .json.
-- Invio automatico SdI: previsto, per ora no (XML da caricare a mano o al commercialista).
+- Invio SdI: 21/12 scelto il portale gratuito con SPID (v0.8); intermediario a pagamento più avanti.
 - Provvigioni: accordi per mandante (percentuali con nome e note) + sempre possibile l'importo a mano.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).

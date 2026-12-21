@@ -175,7 +175,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.9.1';
+const VERSIONE = '0.9.2';
 
 const DEFAULT = {
   impostazioni: {
@@ -426,7 +426,7 @@ function vai(){
   const p = (location.hash.slice(1)||'home').split('/')[0];
   const f = PAGINE[p]||home;
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===p || (['impostazioni','aiuto','aspetto','diciture'].includes(p) || p==='scadenze'&&window.innerWidth<=760) && a.dataset.p==='altro'));
-  $('#main').innerHTML = f() + `<footer class="copy">Fatture Agenti v${VERSIONE} · © 2026 Vincenzo Muià · I dati restano su questo dispositivo</footer>`;
+  $('#main').innerHTML = f() + `<footer class="copy">Fatture Agenti v${VERSIONE} · © 2026 Vincenzo Muià · ${SY.attivo?'Dati su questo dispositivo e sul tuo Google Drive':'I dati restano su questo dispositivo'} · <a href="privacy.html" style="color:inherit">Privacy</a></footer>`;
   $('#hdrInfo').textContent = nomeAgente();
   if(p==='cerca'){ const q=$('#qCerca'); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } }
   window.scrollTo(0,0);

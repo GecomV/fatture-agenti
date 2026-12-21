@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.7.0)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.7.1)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -18,7 +18,10 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.7.0 (21/12/2026)
+## Stato – versione 0.7.1 (21/12/2026)
+- v0.7.1: CORRETTO errore all'apertura con dati salvati ("Cannot access 'num' before initialization", nato in
+  v0.6.0). Ora, se i dati non si leggono, l'app NON salva sopra (copia in "...-copia-errore"). Nuova prova:
+  riapertura dell'app con dati salvati nel formato vecchio.
 - v0.7: MINIMALE ENASARCO per mandante (contributo totale annuo; 2025 mono 1.011 / pluri 507, 2026 mono 1.026 /
   pluri 515; anni nuovi in "I miei dati"). Dovuto solo se nell'anno ci sono provvigioni; ridotto per trimestri
   con le nuove date "inizio/fine mandato" della mandante. Integrazione = minimale - contributi (anno di

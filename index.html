@@ -173,7 +173,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.7.0';
+const VERSIONE = '0.7.1';
 
 const DEFAULT = {
   impostazioni: {
@@ -202,14 +202,20 @@ const DEFAULT = {
   meta:{ultimoBackup:null, creato:new Date().toISOString()}
 };
 
-let S = carica();
+let S, bloccoSalva=false; // S viene caricato dopo le funzioni di utilità (vedi sotto)
 function carica(){
   try{
     const t = localStorage.getItem(CHIAVE);
     if(!t) return structuredClone(DEFAULT);
     const d = JSON.parse(t);
     return unisci(d);
-  }catch(e){ alert('Errore nel leggere i dati salvati: '+e.message); return structuredClone(DEFAULT); }
+  }catch(e){
+    // Non sovrascrivere mai i dati salvati: ne tengo una copia e blocco il salvataggio finché non si risolve
+    try{ const t=localStorage.getItem(CHIAVE); if(t) localStorage.setItem(CHIAVE+'-copia-errore', t); }catch(_){}
+    bloccoSalva=true;
+    alert('Errore nel leggere i dati salvati: '+e.message+'\nI tuoi dati NON sono stati cancellati. Non inserire nulla: aggiorna l\'app o avvisa chi la gestisce.');
+    return structuredClone(DEFAULT);
+  }
 }
 function unisci(d){
   const r = structuredClone(DEFAULT);
@@ -227,6 +233,7 @@ function unisci(d){
   return r;
 }
 function salva(){
+  if(bloccoSalva) return;
   try{ localStorage.setItem(CHIAVE, JSON.stringify(S)); }
   catch(e){ alert('Impossibile salvare: '+e.message); }
 }
@@ -237,6 +244,7 @@ const $ = s=>document.querySelector(s);
 const uid = ()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const r2 = n=>Math.round((Number(n)||0)*100+Number.EPSILON*100)/100;
 const num = v=>{ if(typeof v==='number') return v; v=String(v||'').trim().replace(/\s/g,''); if(v.includes(',')) v=v.replace(/\./g,'').replace(',','.'); const n=parseFloat(v); return isNaN(n)?0:n; };
+S = carica();
 const eur = n=>(Number(n)||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 const pc = n=>(Number(n)||0).toLocaleString('it-IT',{maximumFractionDigits:2})+'%';
 const oggi = ()=>new Date().toISOString().slice(0,10);

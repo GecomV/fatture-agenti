@@ -57,6 +57,13 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
  });
  console.log('minimale', JSON.stringify([[mn.a.minimo,mn.a.contributi,mn.a.integrazione,mn.a.quota],[mn.b.trim,mn.b.minimo,mn.b.integrazione],mn.c,mn.sc]));
  if(mn.a.integrazione!==345||mn.a.quota!==172.5||mn.b.trim!==2||mn.b.minimo!==257.5||mn.b.integrazione!==87.5||mn.c!==null||mn.sc.length!==2||mn.sc[0][1]!=='2027-02-20') { console.log('ERRORE minimale'); process.exit(1); }
+ // Riapertura dell'app con dati salvati (anche nel formato delle versioni vecchie): devono essere letti senza errori
+ const dialoghi=[]; pg.on('dialog',d=>dialoghi.push(d.message()));
+ const nPrima=await pg.evaluate(()=>{ salva(); const d=JSON.parse(localStorage.getItem('fatture-agenti-dati-v1')); d.impostazioni.enasarcoMassimale=30000; delete d.impostazioni.enasarcoMassimali; delete d.impostazioni.enasarcoMinimali; localStorage.setItem('fatture-agenti-dati-v1',JSON.stringify(d)); return d.fatture.length; });
+ await pg.reload(); await pg.waitForTimeout(300);
+ const nDopo=await pg.evaluate(()=>S.fatture.length);
+ console.log('riapertura', nPrima, nDopo, dialoghi.length?dialoghi:'');
+ if(nPrima!==nDopo||!nDopo||dialoghi.length) { console.log('ERRORE riapertura con dati salvati'); process.exit(1); }
  for(const p of ['home','provvigioni','fatture','mandanti','clienti','riepiloghi','altro','impostazioni','aiuto','aspetto','diciture','scadenze']){ await pg.goto(U+'#'+p); }
  console.log(errs.length?'ERRORI: '+errs.join(' / '):'Nessun errore'); await b.close(); process.exit(errs.length?1:0);
 })();

@@ -54,7 +54,9 @@ label{display:block;font-size:13px;color:var(--grigio);margin:8px 0 3px}
 input,select,textarea{width:100%;padding:9px 10px;border:1px solid #c5ccd7;border-radius:8px;font:inherit;background:#fff;color:var(--testo)}
 input[type=checkbox]{width:auto;transform:scale(1.2)}
 .griglia{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
-.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600}
+.tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;margin:1px 0}
+.solo-m{display:none}
+.solo-i{display:none}
 .tag.ok{background:#e3f3ea;color:var(--verde)}
 .tag.att{background:#fff4d6;color:var(--giallo)}
 .tag.no{background:#fde7e5;color:var(--rosso)}
@@ -82,6 +84,16 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
   nav a.extra{display:none}
   main{padding:12px;padding-bottom:90px}
   .nascondi-m{display:none}
+  .solo-m{display:block;margin-top:4px}
+  .solo-i{display:inline}
+  .card{padding:10px}
+  table{font-size:13.5px}
+  th{letter-spacing:0;font-size:11px}
+  .solo-m .tag{white-space:normal;display:table;margin:3px 0 0 auto}
+  header .anno{display:none}
+  nav a{min-width:0;flex:1;font-size:10.5px;padding:6px 2px}
+  .tag{font-size:11px;padding:2px 7px}
+  th,td{padding:8px 4px}
   .anteprima .foglio{padding:14px}
   .anteprima .foglio .riep{width:100%}
   .anteprima .foglio .due{flex-direction:column;gap:10px}
@@ -155,7 +167,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.3.0';
+const VERSIONE = '0.3.1';
 
 const DEFAULT = {
   impostazioni: {
@@ -494,10 +506,11 @@ function provvigioni(){
   const righe=l.map(p=>{
     const f=S.fatture.find(x=>x.id===p.fatturaId);
     const diff = p.estrattoConto!=null && r2(p.estrattoConto)!==r2(p.provvigione);
-    return `<tr class="click" onclick="formProvv('${p.id}')"><td>${dataIt(p.data)}</td><td><b>${esc(mand(p.mandanteId)?.nome||'?')}</b><div class="muted">${esc(cli(p.clienteId)?.nome||'')} ${esc(p.riferimento||'')}${accordoNome(p)?' · '+esc(accordoNome(p)):''}</div></td>
-    <td class="n nascondi-m">${p.venduto?eur(p.venduto):''}</td><td class="n">${eur(p.provvigione)}</td>
+    const statoP = (f?`<span class="tag ok">Fatt. ${esc(f.numero)}</span>`:'<span class="tag att">Da fatturare</span>')+(diff?' <span class="tag no">Differenza</span>':'');
+    return `<tr class="click" onclick="formProvv('${p.id}')"><td class="nascondi-m">${dataIt(p.data)}</td><td><div class="solo-m muted" style="margin:0 0 2px">${dataIt(p.data)}</div><b>${esc(mand(p.mandanteId)?.nome||'?')}</b><div class="muted">${esc(cli(p.clienteId)?.nome||'')} ${esc(p.riferimento||'')}${accordoNome(p)?' · '+esc(accordoNome(p)):''}</div></td>
+    <td class="n nascondi-m">${p.venduto?eur(p.venduto):''}</td><td class="n">${eur(p.provvigione)}<div class="solo-m">${statoP}</div></td>
     <td class="n nascondi-m ${diff?'diff':''}">${p.estrattoConto!=null?eur(p.estrattoConto):'<span class="muted">—</span>'}</td>
-    <td>${f?`<span class="tag ok">Fatt. ${esc(f.numero)}</span>`:'<span class="tag att">Da fatturare</span>'}${diff?' <span class="tag no">Differenza</span>':''}</td></tr>`;}).join('');
+    <td class="nascondi-m">${statoP}</td></tr>`;}).join('');
   return `<h2>Provvigioni</h2>
   <div class="btns"><button class="btn" onclick="formProvv()">＋ Nuova provvigione</button><button class="btn sec" onclick="importaCsv()">Importa da file CSV</button></div>
   <div class="filtri">
@@ -507,8 +520,8 @@ function provvigioni(){
       <option value="">Tutti gli stati</option><option value="daf" ${filtroP.stato==='daf'?'selected':''}>Da fatturare</option><option value="fat" ${filtroP.stato==='fat'?'selected':''}>Fatturate</option><option value="diff" ${filtroP.stato==='diff'?'selected':''}>Con differenze su estratto conto</option>
     </select>
   </div>
-  <div class="card tab">${righe?`<table><tr><th>Data</th><th>Mandante / cliente</th><th class="n nascondi-m">Venduto</th><th class="n">Provvigione</th><th class="n nascondi-m">Estratto conto</th><th>Stato</th></tr>${righe}
-  <tr class="tot"><td colspan="2">Totale (${l.length})</td><td class="nascondi-m"></td><td class="n">${eur(tot)}</td><td class="n nascondi-m">${eur(totEc)}</td><td></td></tr></table>`:'<div class="vuoto">Nessuna provvigione con questi filtri.</div>'}</div>
+  <div class="card tab">${righe?`<table><tr><th class="nascondi-m">Data</th><th>Mandante / cliente</th><th class="n nascondi-m">Venduto</th><th class="n">Provvigione</th><th class="n nascondi-m">Estratto conto</th><th class="nascondi-m">Stato</th></tr>${righe}
+  <tr class="tot"><td class="nascondi-m"></td><td>Totale (${l.length})</td><td class="nascondi-m"></td><td class="n">${eur(tot)}</td><td class="n nascondi-m">${eur(totEc)}</td><td class="nascondi-m"></td></tr></table>`:'<div class="vuoto">Nessuna provvigione con questi filtri.</div>'}</div>
   <p class="muted"><b>Estratto conto</b>: scrivi l'importo che la mandante ti riconosce nel suo estratto conto. Se è diverso da quello che ti aspettavi, la riga viene segnalata in rosso.</p>`;
 }
 function accordoNome(p){ const m=mand(p.mandanteId); const a=m&&(m.accordi||[]).find(x=>x.id===p.accordoId); return p.modo==='manuale'?'Importo a mano':(a?a.nome+(a.percentuale!=null?' '+pc(a.percentuale):''):''); }
@@ -610,9 +623,10 @@ function eseguiCsv(){
 /* ---------- FATTURE ---------- */
 let filtroF={anno:new Date().getFullYear()};
 function tabFatture(l){
-  return `<table><tr><th>N.</th><th>Data</th><th>Mandante</th><th class="n nascondi-m">Imponibile</th><th class="n">Netto a pagare</th><th>Stato</th></tr>`+
-  l.map(f=>`<tr class="click" onclick="vediFattura('${f.id}')"><td><b>${esc(f.numero)}</b></td><td>${dataIt(f.data)}</td><td>${esc(f.mandante.nome)}</td><td class="n nascondi-m">${eur(f.calc.provv)}</td><td class="n">${eur(f.calc.netto)}</td>
-  <td>${f.annullata?'<span class="tag gr">Annullata</span>':f.pagata?`<span class="tag ok">Pagata ${dataIt(f.dataPagamento)}</span>`:(f.scadenza&&f.scadenza<oggi()?'<span class="tag no">Scaduta</span>':'<span class="tag att">Da incassare</span>')}</td></tr>`).join('')+`</table>`;
+  return `<table><tr><th>N.</th><th class="nascondi-m">Data</th><th>Mandante</th><th class="n nascondi-m">Imponibile</th><th class="n"><span class="nascondi-m">Netto a pagare</span><span class="solo-i">Netto</span></th><th class="nascondi-m">Stato</th></tr>`+
+  l.map(f=>{ const st=f.annullata?'<span class="tag gr">Annullata</span>':f.pagata?`<span class="tag ok">Pagata ${dataIt(f.dataPagamento)}</span>`:(f.scadenza&&f.scadenza<oggi()?'<span class="tag no">Scaduta</span>':'<span class="tag att">Da incassare</span>');
+  return `<tr class="click" onclick="vediFattura('${f.id}')"><td><b>${esc(f.numero)}</b><div class="solo-m muted">${dataIt(f.data)}</div></td><td class="nascondi-m">${dataIt(f.data)}</td><td>${esc(f.mandante.nome)}</td><td class="n nascondi-m">${eur(f.calc.provv)}</td><td class="n">${eur(f.calc.netto)}<div class="solo-m">${st}</div></td>
+  <td class="nascondi-m">${st}</td></tr>`; }).join('')+`</table>`;
 }
 function fatture(){
   const l=S.fatture.filter(f=>!filtroF.anno||anno(f.data)==filtroF.anno).sort((a,b)=>b.data.localeCompare(a.data)||b.progressivo-a.progressivo);

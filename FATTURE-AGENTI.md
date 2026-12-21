@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.3)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.3.1)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -18,7 +18,9 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.3.0 (21/12/2026)
+## Stato – versione 0.3.1 (21/12/2026)
+- v0.3.1: elenchi di provvigioni e fatture leggibili anche su telefoni piccoli (stato sotto l'importo, data sotto il nome).
+  Provato a 320 e 412 pixel di larghezza: niente sporge.
 - v0.3: icona dell'app e intestazione con il logo Ge.Co.M. (verde #123b2f, oro #96763e); colori dell'app
   e colore predefinito del PDF adattati al logo. File: icon-192/512, icon-maskable-512, apple-touch-icon,
   favicon, logo-gecom.png.

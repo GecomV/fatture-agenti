@@ -153,6 +153,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
     <a href="#fatture" data-p="fatture"><span class="ico">🧾</span>Fatture</a>
     <a href="#mandanti" data-p="mandanti"><span class="ico">🏢</span>Mandanti</a>
     <a href="#clienti" data-p="clienti" class="extra"><span class="ico">👥</span>Clienti</a>
+    <a href="#scadenze" data-p="scadenze" class="extra"><span class="ico">📅</span>Scadenze</a>
     <a href="#riepiloghi" data-p="riepiloghi"><span class="ico">📊</span>Riepiloghi</a>
     <a href="#altro" data-p="altro"><span class="ico">⚙️</span>Altro</a>
   </nav>
@@ -167,7 +168,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.4.0';
+const VERSIONE = '0.5.0';
 
 const DEFAULT = {
   impostazioni: {
@@ -180,6 +181,7 @@ const DEFAULT = {
     ritenutaAliquota:23,           // %
     ritenutaBase:50,               // % dell'imponibile (20 se con dipendenti)
     enasarcoAgente:8.5,            // quota a carico agente %
+    enasarcoTotale:17,             // aliquota totale (agente + mandante) %
     enasarcoMassimale:0,           // 0 = non applicare
     bolloAddebita:true,
     giorniPagamento:30,
@@ -189,7 +191,7 @@ const DEFAULT = {
     pdf:{modello:'classico',colore:'#123b2f',logo:null,logoPos:'sinistra',logoAltezza:60,carattere:11,
          dettaglio:true,banca:true,scadenza:true,contatti:true,cortesia:true,piede:''}
   },
-  mandanti:[], clienti:[], provvigioni:[], fatture:[],
+  mandanti:[], clienti:[], provvigioni:[], fatture:[], verifiche:{},
   meta:{ultimoBackup:null, creato:new Date().toISOString()}
 };
 
@@ -210,6 +212,7 @@ function unisci(d){
   r.impostazioni.pdf=Object.assign(structuredClone(DEFAULT.impostazioni.pdf), di.pdf||{});
   if(r.impostazioni.pdf.colore==='#1f4e79') r.impostazioni.pdf.colore='#123b2f'; // vecchio colore predefinito
   ['mandanti','clienti','provvigioni','fatture'].forEach(k=>r[k]=Array.isArray(d[k])?d[k]:[]);
+  r.verifiche = (d.verifiche && typeof d.verifiche==='object') ? d.verifiche : {};
   Object.assign(r.meta, d.meta||{});
   return r;
 }
@@ -347,12 +350,12 @@ function firr(provvAnnue, tipo){
 }
 
 /* ---------- navigazione ---------- */
-const PAGINE = {home, provvigioni, fatture, mandanti, clienti, riepiloghi, altro, impostazioni, aiuto, aspetto, diciture};
+const PAGINE = {home, provvigioni, fatture, mandanti, clienti, riepiloghi, scadenze, altro, impostazioni, aiuto, aspetto, diciture};
 function vai(){
   chiudiModal();
   const p = (location.hash.slice(1)||'home').split('/')[0];
   const f = PAGINE[p]||home;
-  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===p || ['impostazioni','aiuto','aspetto','diciture'].includes(p) && a.dataset.p==='altro'));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on', a.dataset.p===p || (['impostazioni','aiuto','aspetto','diciture'].includes(p) || p==='scadenze'&&window.innerWidth<=760) && a.dataset.p==='altro'));
   $('#main').innerHTML = f() + `<footer class="copy">Fatture Agenti v${VERSIONE} · © 2026 Vincenzo Muià · I dati restano su questo dispositivo</footer>`;
   $('#hdrInfo').textContent = nomeAgente();
   window.scrollTo(0,0);
@@ -388,6 +391,7 @@ function home(){
     <button class="btn" onclick="nuovaFattura()">＋ Nuova fattura</button>
     <button class="btn sec" onclick="formMandante()">＋ Nuova mandante</button>
   </div>
+  ${boxProssime()}
   ${daInc.length?`<h3>Fatture da incassare</h3><div class="card tab">${tabFatture(daInc)}</div>`:''}`;
 }
 
@@ -988,7 +992,7 @@ function esportaCsvAnno(){
 function altro(){
   const ub=S.meta.ultimoBackup;
   return `<h2>Altro</h2>
-  <div class="btns"><a class="btn sec" href="#impostazioni">👤 I miei dati e regole di calcolo</a><a class="btn sec" href="#aspetto">🎨 Aspetto della fattura (PDF)</a><a class="btn sec" href="#diciture">📜 Diciture di legge</a><a class="btn sec" href="#clienti">👥 Clienti</a><a class="btn sec" href="#aiuto">❓ Aiuto</a></div>
+  <div class="btns"><a class="btn sec" href="#scadenze">📅 Scadenze Enasarco e FIRR</a><a class="btn sec" href="#impostazioni">👤 I miei dati e regole di calcolo</a><a class="btn sec" href="#aspetto">🎨 Aspetto della fattura (PDF)</a><a class="btn sec" href="#diciture">📜 Diciture di legge</a><a class="btn sec" href="#clienti">👥 Clienti</a><a class="btn sec" href="#aiuto">❓ Aiuto</a></div>
   <div class="card"><h3 style="margin-top:0">Copia di sicurezza (Google Drive)</h3>
   <p>I dati stanno <b>solo su questo dispositivo</b>. Se cancelli i dati del browser o perdi il telefono, li perdi. Fai spesso una copia e salvala su Google Drive.</p>
   <p class="muted">Ultima copia: ${ub?new Date(ub).toLocaleString('it-IT'):'mai'}</p>
@@ -1057,6 +1061,7 @@ function impostazioni(){
    ${inp('ritenutaAliquota','Ritenuta d\'acconto: aliquota %','inputmode="decimal"')}
    ${inp('ritenutaBase','Ritenuta: su quale % dell\'imponibile (50, o 20 se hai dipendenti)','inputmode="decimal"')}
    ${inp('enasarcoAgente','Enasarco: quota a tuo carico %','inputmode="decimal"')}
+   ${inp('enasarcoTotale','Enasarco: aliquota totale % (tua quota + mandante)','inputmode="decimal"')}
    ${inp('enasarcoMassimale','Enasarco: massimale annuo provvigioni per mandante € (0 = non applicare)','inputmode="decimal"')}
    <div><label>Bollo 2 € (fatture senza IVA sopra 77,47 €)</label><select name="bolloAddebita"><option value="1" ${i.bolloAddebita?'selected':''}>Lo addebito alla mandante</option><option value="0" ${!i.bolloAddebita?'selected':''}>Lo pago io</option></select></div>
    ${inp('giorniPagamento','Giorni per il pagamento','inputmode="numeric"')}
@@ -1069,10 +1074,89 @@ function salvaImp(){
   const i=S.impostazioni; const q=n=>document.querySelector(`#imp [name="${n}"]`).value.trim();
   ['nome','cognome','denominazione','indirizzo','cap','comune','email','pec','telefono','banca','noteFattura','regime','tipoAgente'].forEach(k=>i[k]=q(k));
   i.piva=q('piva').replace(/\s/g,''); i.cf=q('cf').toUpperCase(); i.provincia=q('provincia').toUpperCase(); i.iban=q('iban').toUpperCase().replace(/\s/g,'');
-  ['aliquotaIva','ritenutaAliquota','ritenutaBase','enasarcoAgente','enasarcoMassimale','giorniPagamento'].forEach(k=>i[k]=num(q(k)));
+  ['aliquotaIva','ritenutaAliquota','ritenutaBase','enasarcoAgente','enasarcoTotale','enasarcoMassimale','giorniPagamento'].forEach(k=>i[k]=num(q(k)));
   i.bolloAddebita=q('bolloAddebita')==='1'; i.ritenutaSi=q('ritenutaSi')==='1';
   if(i.piva && !/^\d{11}$/.test(i.piva)) alert('Attenzione: la partita IVA dovrebbe avere 11 cifre.');
   ridisegna(); alert('Dati salvati.');
+}
+
+/* ---------- SCADENZE ENASARCO E FIRR ---------- */
+// Contributi Enasarco: la mandante versa entro il 20 del secondo mese dopo il trimestre.
+// FIRR: la mandante versa l'accantonamento dell'anno entro il 31 marzo dell'anno dopo.
+const TRIM = [{n:1,da:'01-01',a:'03-31',sc:(y)=>`${y}-05-20`,nome:'1° trimestre (gen-mar)'},{n:2,da:'04-01',a:'06-30',sc:(y)=>`${y}-08-20`,nome:'2° trimestre (apr-giu)'},
+              {n:3,da:'07-01',a:'09-30',sc:(y)=>`${y}-11-20`,nome:'3° trimestre (lug-set)'},{n:4,da:'10-01',a:'12-31',sc:(y)=>`${y+1}-02-20`,nome:'4° trimestre (ott-dic)'}];
+let annoScad = new Date().getFullYear();
+function elencoScadenze(y){
+  const i=S.impostazioni, out=[];
+  const docs=S.fatture.filter(f=>!f.annullata && anno(f.data)===y && f.calc.enaSi!==false);
+  const mids=[...new Set(docs.map(f=>f.mandanteId))];
+  TRIM.forEach(t=>{
+    mids.forEach(mid=>{
+      const ff=docs.filter(f=>f.mandanteId===mid && f.data>=`${y}-${t.da}` && f.data<=`${y}-${t.a}`);
+      if(!ff.length) return;
+      const base=r2(ff.reduce((s,f)=>s+segno(f)*(f.calc.baseEnasarco||0),0)), quota=r2(ff.reduce((s,f)=>s+segno(f)*(f.calc.enasarco||0),0));
+      if(!base) return; // tutto stornato: niente da versare
+      out.push({key:`ena-${y}-${t.n}-${mid}`,tipo:'Enasarco',titolo:`Contributi Enasarco – ${t.nome} ${y}`,mid,nome:mand(mid)?.nome||ff[0].mandante.nome,
+        scadenza:t.sc(y),base,quota,totale:r2(base*num(i.enasarcoTotale||17)/100),n:ff.length});
+    });
+  });
+  // FIRR sull'anno: provvigioni maturate per mandante (come nei Riepiloghi)
+  const mm=[...new Set(S.provvigioni.filter(p=>anno(p.data)===y).map(p=>p.mandanteId))];
+  mm.forEach(mid=>{
+    const m=mand(mid); if(m && (m.enasarco===false || m.iva==='ue' || m.iva==='extraue')) return;
+    const prov=r2(S.provvigioni.filter(p=>p.mandanteId===mid&&anno(p.data)===y).reduce((s,p)=>s+num(p.provvigione),0));
+    if(prov<=0) return;
+    out.push({key:`firr-${y}-${mid}`,tipo:'FIRR',titolo:`Accantonamento FIRR ${y}`,mid,nome:m?.nome||'?',scadenza:`${y+1}-03-31`,base:prov,totale:firr(prov,i.tipoAgente)});
+  });
+  return out.sort((a,b)=>a.scadenza.localeCompare(b.scadenza)||a.nome.localeCompare(b.nome));
+}
+function statoScad(x){
+  const v=S.verifiche[x.key];
+  if(v&&v.ok) return `<span class="tag ok">Verificato${v.data?' '+dataIt(v.data):''}</span>`;
+  const g=Math.round((new Date(x.scadenza)-new Date(oggi()))/864e5);
+  if(g<0) return `<span class="tag no">Scaduto – da controllare</span>`;
+  if(g<=30) return `<span class="tag att">Tra ${g} giorni</span>`;
+  return `<span class="tag gr">In programma</span>`;
+}
+function boxProssime(){
+  const y=new Date().getFullYear();
+  const l=[...elencoScadenze(y-1),...elencoScadenze(y)].filter(x=>!(S.verifiche[x.key]&&S.verifiche[x.key].ok))
+    .filter(x=>Math.round((new Date(x.scadenza)-new Date(oggi()))/864e5)<=45).slice(0,5);
+  if(!l.length) return '';
+  return `<h3>Scadenze Enasarco e FIRR da controllare</h3><div class="card tab"><table>${l.map(x=>`<tr class="click" onclick="location.hash='#scadenze'"><td class="nascondi-m">${dataIt(x.scadenza)}</td><td><div class="solo-m"><b>${dataIt(x.scadenza)}</b></div><b>${esc(x.tipo)}</b> · ${esc(x.nome)}<div class="muted">${esc(x.titolo)}</div></td><td class="n">${eur(x.totale)}<div class="solo-m">${statoScad(x)}</div></td><td class="nascondi-m">${statoScad(x)}</td></tr>`).join('')}</table></div>`;
+}
+function scadenze(){
+  const l=elencoScadenze(annoScad), i=S.impostazioni;
+  const riga=x=>`<tr><td class="nascondi-m">${dataIt(x.scadenza)}</td><td><div class="solo-m"><b>${dataIt(x.scadenza)}</b></div><b>${esc(x.nome)}</b><div class="muted">${esc(x.titolo)}${x.tipo==='Enasarco'?` · ${x.n} ${x.n===1?'documento':'documenti'}`:''}</div></td>
+    <td class="n nascondi-m">${eur(x.base)}</td>
+    <td class="n">${eur(x.totale)}${x.tipo==='Enasarco'?`<div class="muted">tua quota ${eur(x.quota)}</div>`:''}<div class="solo-m">${statoScad(x)}</div></td>
+    <td class="nascondi-m">${statoScad(x)}</td>
+    <td><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--testo)"><input type="checkbox" ${S.verifiche[x.key]&&S.verifiche[x.key].ok?'checked':''} onchange="verifica('${x.key}',this.checked)"> <span class="nascondi-m">Verificato</span></label></td></tr>`;
+  const tab=(tipo,tit,col)=>{ const r=l.filter(x=>x.tipo===tipo); return `<h3>${tit}</h3><div class="card tab">${r.length?`<table><tr><th class="nascondi-m">Scadenza</th><th>Mandante</th><th class="n nascondi-m">${col}</th><th class="n">Importo</th><th class="nascondi-m">Stato</th><th>✔</th></tr>${r.map(riga).join('')}</table>`:'<div class="vuoto">Nessuna scadenza per questo anno.</div>'}</div>`; };
+  return `<h2>Scadenze Enasarco e FIRR</h2>
+  <div class="filtri"><select onchange="annoScad=Number(this.value);vai()">${opzAnni(annoScad)}</select>
+  <button class="btn sec" onclick="scaricaIcs()">📆 Aggiungi al calendario</button></div>
+  <div class="info">Questi versamenti li fa la <b>mandante</b> per te. Qui vedi quando deve farli e quanto, calcolato sulle tue fatture (al netto delle note di credito).
+  Dopo la scadenza controlla sul portale <b>inEnasarco</b> che il versamento ci sia e spunta "Verificato".</div>
+  ${tab('Enasarco','Contributi Enasarco (trimestrali)','Imponibile')}
+  ${tab('FIRR','FIRR – indennità di fine rapporto (annuale)','Provvigioni anno')}
+  <p class="muted">Contributo totale = ${pc(i.enasarcoTotale||17)} dell'imponibile (tua quota ${pc(i.enasarcoAgente)} + quota mandante), entro il massimale se impostato. Scadenze: 20 maggio, 20 agosto, 20 novembre, 20 febbraio; FIRR entro il 31 marzo dell'anno dopo. Non sono considerati il minimale contributivo annuo, che la mandante integra con il 4° trimestre, né eventuali proroghe. Sono stime: fanno fede i dati sul portale Enasarco.</p>`;
+}
+function verifica(key, si){
+  if(si) S.verifiche[key]={ok:true,data:oggi()}; else delete S.verifiche[key];
+  ridisegna();
+}
+function scaricaIcs(){
+  const l=elencoScadenze(annoScad); if(!l.length) return alert('Nessuna scadenza per questo anno.');
+  const d=x=>x.replace(/-/g,''), stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  const t=s=>s.replace(/[\\,;]/g,m=>'\\'+m);
+  const piu=(s,n)=>{const x=new Date(s+'T12:00:00'); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10);};
+  // promemoria 5 giorni dopo la scadenza, quando il versamento dovrebbe già risultare sul portale
+  const ev=l.map(x=>{ const g=piu(x.scadenza,5);
+    return ['BEGIN:VEVENT',`UID:${x.key}@fatture-agenti`,`DTSTAMP:${stamp}`,`DTSTART;VALUE=DATE:${d(g)}`,`DTEND;VALUE=DATE:${d(piu(g,1))}`,
+      `SUMMARY:${t('Controlla versamento '+x.tipo+' '+x.nome)}`,`DESCRIPTION:${t(x.titolo+' - scadenza '+dataIt(x.scadenza)+' - importo stimato '+lat1(eur(x.totale))+'. Verifica sul portale inEnasarco.')}`,
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:Controllo Enasarco/FIRR','TRIGGER:PT9H','END:VALARM','END:VEVENT'].join('\r\n'); });
+  scarica(`scadenze-enasarco-${annoScad}.ics`,['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Fatture Agenti//IT','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR'].join('\r\n'),'text/calendar');
 }
 
 /* ---------- ASPETTO FATTURA ---------- */
@@ -1161,6 +1245,7 @@ function aiuto(){
    ['Come invio la fattura elettronica?','Apri la fattura e premi "File XML fattura elettronica". Caricalo sul portale "Fatture e Corrispettivi" dell\'Agenzia delle Entrate, oppure dallo al commercialista. Il PDF (Stampa / PDF) è solo una copia di cortesia. L\'invio automatico arriverà più avanti.'],
    ['Ho sbagliato una fattura, cosa faccio?','Se NON l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI, apri la fattura e premi "Nota di credito": storno totale (e poi rifai la fattura giusta) oppure parziale.'],
    ['Come funziona la nota di credito?','Apri la fattura e premi "Nota di credito". Totale: annulla tutta la fattura (o quello che resta) e, se vuoi, rimette le provvigioni "da fatturare" per rifare la fattura giusta. Parziale: scrivi l\'imponibile da stornare (es. provvigione di un ordine annullato); IVA, ritenuta ed Enasarco si ricalcolano con le stesse percentuali della fattura. Le note hanno una numerazione propria (NC1/2026, NC2/2026…), PDF e file XML (tipo TD04, collegato alla fattura). Nei riepiloghi gli importi vengono sottratti. Fai verificare al commercialista le prime note.'],
+   ['A cosa serve la pagina Scadenze?','Mostra quando ogni mandante deve versare all\'Enasarco i contributi (ogni trimestre: 20 maggio, 20 agosto, 20 novembre, 20 febbraio) e il FIRR (entro il 31 marzo dell\'anno dopo), con gli importi stimati dalle tue fatture. Dopo la scadenza controlla sul portale inEnasarco che il versamento ci sia e spunta "Verificato". Con "Aggiungi al calendario" scarichi un file con un promemoria 5 giorni dopo ogni scadenza: aprilo e il telefono lo aggiunge al tuo calendario. Le scadenze vicine compaiono anche nella pagina iniziale. Su PC trovi Scadenze nel menu a sinistra, su telefono in Altro.'],
    ['Cos\'è il FIRR nei riepiloghi?','È l\'indennità di fine rapporto che ogni mandante accantona per te all\'Enasarco ogni anno. L\'app la stima sulle provvigioni maturate, per farti controllare i conteggi delle mandanti.'],
    ['Come importo un estratto conto da Excel?','In Excel salva come "CSV (delimitato dal separatore di elenco)" con le colonne: data; cliente; riferimento; venduto; percentuale; provvigione. Poi Provvigioni → Importa da file CSV.'],
    ['I calcoli sono garantiti?','No: sono uno strumento di controllo. Prima di inviare le prime fatture falle verificare dal commercialista, specie il file XML.']

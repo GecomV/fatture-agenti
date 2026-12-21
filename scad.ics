@@ -1,0 +1,83 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Fatture Agenti//IT
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:ena-2026-1-mxxgdsslltjft@fatture-agenti
+DTSTAMP:20261221T155209Z
+DTSTART;VALUE=DATE:20260525
+DTEND;VALUE=DATE:20260526
+SUMMARY:Controlla versamento Enasarco Alfa Forniture Srl
+DESCRIPTION:Contributi Enasarco – 1° trimestre (gen-mar) 2026 - scadenza 20/05/2026 - importo stimato 58\,48 EUR. Verifica sul portale inEnasarco.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Controllo Enasarco/FIRR
+TRIGGER:PT9H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ena-2026-1-mxxgdsslwa75t@fatture-agenti
+DTSTAMP:20261221T155209Z
+DTSTART;VALUE=DATE:20260525
+DTEND;VALUE=DATE:20260526
+SUMMARY:Controlla versamento Enasarco Beta Distribuzione Spa
+DESCRIPTION:Contributi Enasarco – 1° trimestre (gen-mar) 2026 - scadenza 20/05/2026 - importo stimato 99\,96 EUR. Verifica sul portale inEnasarco.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Controllo Enasarco/FIRR
+TRIGGER:PT9H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ena-2026-2-mxxgdsslltjft@fatture-agenti
+DTSTAMP:20261221T155209Z
+DTSTART;VALUE=DATE:20260825
+DTEND;VALUE=DATE:20260826
+SUMMARY:Controlla versamento Enasarco Alfa Forniture Srl
+DESCRIPTION:Contributi Enasarco – 2° trimestre (apr-giu) 2026 - scadenza 20/08/2026 - importo stimato 72\,08 EUR. Verifica sul portale inEnasarco.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Controllo Enasarco/FIRR
+TRIGGER:PT9H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:ena-2026-4-mxxgdsslwa75t@fatture-agenti
+DTSTAMP:20261221T155209Z
+DTSTART;VALUE=DATE:20270225
+DTEND;VALUE=DATE:20270226
+SUMMARY:Controlla versamento Enasarco Beta Distribuzione Spa
+DESCRIPTION:Contributi Enasarco – 4° trimestre (ott-dic) 2026 - scadenza 20/02/2027 - importo stimato 51\,00 EUR. Verifica sul portale inEnasarco.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Controllo Enasarco/FIRR
+TRIGGER:PT9H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:firr-2026-mxxgdsslltjft@fatture-agenti
+DTSTAMP:20261221T155209Z
+DTSTART;VALUE=DATE:20270405
+DTEND;VALUE=DATE:20270406
+SUMMARY:Controlla versamento FIRR Alfa Forniture Srl
+DESCRIPTION:Accantonamento FIRR 2026 - scadenza 31/03/2027 - importo stimato 30\,72 EUR. Verifica sul portale inEnasarco.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Controllo Enasarco/FIRR
+TRIGGER:PT9H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:firr-2026-mxxgdsslwa75t@fatture-agenti
+DTSTAMP:20261221T155209Z
+DTSTART;VALUE=DATE:20270405
+DTEND;VALUE=DATE:20270406
+SUMMARY:Controlla versamento FIRR Beta Distribuzione Spa
+DESCRIPTION:Accantonamento FIRR 2026 - scadenza 31/03/2027 - importo stimato 35\,52 EUR. Verifica sul portale inEnasarco.
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Controllo Enasarco/FIRR
+TRIGGER:PT9H
+END:VALARM
+END:VEVENT
+END:VCALENDAR

@@ -23,9 +23,12 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
    if(residuo(f1,'provv')!==r2(f1.calc.provv-100)) throw new Error('residuo parziale errato');
    if(!stornata(f3)) throw new Error('fattura 3 non stornata');
    if(S.provvigioni.find(p=>p.id==='p-x').fatturaId!==null) throw new Error('provvigione non liberata');
+   const sc=elencoScadenze(new Date().getFullYear());
+   if(!sc.some(x=>x.tipo==='Enasarco')||!sc.some(x=>x.tipo==='FIRR')) throw new Error('scadenze mancanti');
+   const q=sc.filter(x=>x.tipo==='Enasarco'); if(q.some(x=>x.totale<0)) throw new Error('scadenza negativa');
    return S.fatture.map((f,k)=>{ f.progressivoXml='0000'+(k+1); return {n:f.numero,netto:f.calc.netto,xml:xmlFattura(f),dic:dicitureDi(f)}; });
  });
  ris.forEach((r,k)=>{ fs.writeFileSync(path.join(out,`fattura${k+1}.xml`),r.xml); console.log(r.n,'netto',r.netto,'|',r.dic.length,'diciture'); });
- for(const p of ['home','provvigioni','fatture','mandanti','clienti','riepiloghi','altro','impostazioni','aiuto','aspetto','diciture']){ await pg.goto(U+'#'+p); }
+ for(const p of ['home','provvigioni','fatture','mandanti','clienti','riepiloghi','altro','impostazioni','aiuto','aspetto','diciture','scadenze']){ await pg.goto(U+'#'+p); }
  console.log(errs.length?'ERRORI: '+errs.join(' / '):'Nessun errore'); await b.close(); process.exit(errs.length?1:0);
 })();

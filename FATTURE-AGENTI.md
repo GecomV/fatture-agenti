@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.4.0)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.5.0)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -18,7 +18,11 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.4.0 (21/12/2026)
+## Stato – versione 0.5.0 (21/12/2026)
+- v0.5: SCADENZE Enasarco (trimestrali: 20/5, 20/8, 20/11, 20/2) e FIRR (31/3 anno dopo) per mandante, importi
+  stimati dalle fatture (meno note di credito; FIRR sulle provvigioni maturate), spunta "Verificato" su inEnasarco,
+  scadenze vicine/scadute nella pagina iniziale, file calendario .ics (promemoria 5 giorni dopo la scadenza).
+  Nuova impostazione: aliquota Enasarco totale (17%). Non gestiti: minimale contributivo, proroghe.
 - v0.4: NOTA DI CREDITO (TD04) da una fattura: storno totale (anche del residuo, con opzione di rimettere le
   provvigioni "da fatturare") o parziale (imponibile a scelta; IVA, ritenuta, Enasarco con le percentuali della
   fattura). Numerazione propria NC1/2026…; PDF e XML con DatiFattureCollegate (XML valido per lo schema).
@@ -49,5 +53,5 @@ Copyright Vincenzo Muià – file LICENSE.
 4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.
 
 ## Da fare – Claude (dopo ok)
-- Scadenzario Enasarco/FIRR; ricerca.
+- Ricerca.
 - Invio automatico SdI tramite intermediario – quando deciso.

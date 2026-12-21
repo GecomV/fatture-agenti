@@ -29,6 +29,20 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
    return S.fatture.map((f,k)=>{ f.progressivoXml='0000'+(k+1); return {n:f.numero,netto:f.calc.netto,xml:xmlFattura(f),dic:dicitureDi(f)}; });
  });
  ris.forEach((r,k)=>{ fs.writeFileSync(path.join(out,`fattura${k+1}.xml`),r.xml); console.log(r.n,'netto',r.netto,'|',r.dic.length,'diciture'); });
+ // Massimale Enasarco 2026 plurimandatario (30.478 €): 20.000 + 15.000 (parziale) + 5.000 (già raggiunto); provvigione 2025 a parte
+ const mas=await pg.evaluate(()=>{
+   S.impostazioni.regime='ordinario'; const m=S.mandanti[0]; const y=2026;
+   const add=(id,d,v)=>S.provvigioni.push({id,fatturaId:null,data:d,mandanteId:m.id,provvigione:v,modo:'manuale'});
+   const fat=(dal,al,data)=>{ location.hash='#fatture'; nuovaFattura(); const q=n=>document.querySelector('#modal [name='+n+']');
+     q('mandanteId').value=m.id; q('dal').value=dal; q('al').value=al; q('data').value=data; aggFattura(); salvaFattura(); chiudiModal(); return S.fatture[S.fatture.length-1]; };
+   add('m1',`${y}-06-01`,20000); add('m2',`${y}-07-01`,15000); add('m3',`${y}-08-01`,5000); add('m4','2025-12-15',1000);
+   const a=fat(`${y}-06-01`,`${y}-06-01`,`${y}-06-30`), b=fat(`${y}-07-01`,`${y}-07-01`,`${y}-07-31`), c=fat(`${y}-08-01`,`${y}-08-01`,`${y}-08-31`), d=fat('2025-12-15','2025-12-15',`${y}-09-01`);
+   return {usato:enasarcoGiaUsato(m.id,y,null),a:[a.calc.baseEnasarco,a.calc.enasarco],b:[b.calc.baseEnasarco,b.calc.enasarco],c:[c.calc.baseEnasarco,c.calc.enasarco,c.diciture.join(' ')],d:[d.calc.compEna,d.calc.massimale,d.calc.enasarco],xc:xmlFattura(Object.assign(c,{progressivoXml:'000MX'}))};
+ });
+ console.log('massimale', JSON.stringify([mas.a,mas.b,mas.c.slice(0,2),mas.d]));
+ if(mas.a[0]!==20000||Math.abs(mas.usato-30478)>0.01||mas.b[0]>=15000||mas.c[0]!==0||mas.c[1]!==0||mas.d[0]!==2025||mas.d[1]!==30057) { console.log('ERRORE massimale'); process.exit(1); }
+ if(mas.xc.includes('RT04')||!mas.c[2].includes('Massimale')) { console.log('ERRORE massimale XML/diciture'); process.exit(1); }
+ fs.writeFileSync(path.join(out,'massimale.xml'),mas.xc);
  for(const p of ['home','provvigioni','fatture','mandanti','clienti','riepiloghi','altro','impostazioni','aiuto','aspetto','diciture','scadenze']){ await pg.goto(U+'#'+p); }
  console.log(errs.length?'ERRORI: '+errs.join(' / '):'Nessun errore'); await b.close(); process.exit(errs.length?1:0);
 })();

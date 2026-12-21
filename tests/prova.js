@@ -57,6 +57,22 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
  });
  console.log('minimale', JSON.stringify([[mn.a.minimo,mn.a.contributi,mn.a.integrazione,mn.a.quota],[mn.b.trim,mn.b.minimo,mn.b.integrazione],mn.c,mn.sc]));
  if(mn.a.integrazione!==345||mn.a.quota!==172.5||mn.b.trim!==2||mn.b.minimo!==257.5||mn.b.integrazione!==87.5||mn.c!==null||mn.sc.length!==2||mn.sc[0][1]!=='2027-02-20') { console.log('ERRORE minimale'); process.exit(1); }
+ // Invio SdI tramite portale: da inviare -> inviata -> scartata (ricevuta NS) -> nuovo invio -> consegnata (ricevuta RC)
+ const sdi=await pg.evaluate(()=>{
+   const f=S.fatture.find(x=>!x.annullata&&x.sdi&&x.sdi.stato==='da inviare'&&!isNC(x)); const r=[f.sdi.stato];
+   vediFattura(f.id); guidaSdi(f.id); const n1=scaricaXml(f.id); setSdi(f.id,'inviata',{id:'123'}); r.push(f.sdi.stato);
+   const ric=(tipo,nome,extra)=>`<?xml version="1.0"?><ns3:${tipo} xmlns:ns3="http://www.fatturapa.gov.it/sdi/messaggi/v1.0" versione="1.0"><IdentificativoSdI>4567</IdentificativoSdI><NomeFile>${nome}</NomeFile><DataOraRicezione>2026-12-21T10:00:00.000+01:00</DataOraRicezione>${extra||''}</ns3:${tipo}>`;
+   const x1=applicaRicevuta(ric('NotificaScarto',n1,'<ListaErrori><Errore><Codice>00305</Codice><Descrizione>IdFiscaleIVA del CessionarioCommittente non valido</Descrizione></Errore></ListaErrori>'));
+   r.push(f.sdi.stato, f.sdi.errori);
+   window.confirm=()=>true; preparaReinvio(f.id); r.push(f.sdi.stato);
+   const n2=scaricaXml(f.id); r.push(n1!==n2);
+   const x2=applicaRicevuta(ric('RicevutaConsegna',n2,'<DataOraConsegna>2026-12-21T11:00:00.000+01:00</DataOraConsegna>')); r.push(f.sdi.stato, f.sdi.id, x1.ok&&x2.ok);
+   r.push(applicaRicevuta(ric('RicevutaConsegna','IT00000000000_ZZZZZ.xml')).ok, applicaRicevuta('non xml').ok);
+   vediFattura(f.id); r.push(!!document.querySelector('#modal').textContent.includes('Consegnata alla mandante')); chiudiModal();
+   return r;
+ });
+ console.log('sdi', JSON.stringify(sdi));
+ if(JSON.stringify(sdi)!==JSON.stringify(['da inviare','inviata','scartata','00305 IdFiscaleIVA del CessionarioCommittente non valido','da inviare',true,'consegnata','4567',true,false,false,true])) { console.log('ERRORE sdi'); process.exit(1); }
  // Riapertura dell'app con dati salvati (anche nel formato delle versioni vecchie): devono essere letti senza errori
  const dialoghi=[]; pg.on('dialog',d=>dialoghi.push(d.message()));
  const nPrima=await pg.evaluate(()=>{ salva(); const d=JSON.parse(localStorage.getItem('fatture-agenti-dati-v1')); d.impostazioni.enasarcoMassimale=30000; delete d.impostazioni.enasarcoMassimali; delete d.impostazioni.enasarcoMinimali; localStorage.setItem('fatture-agenti-dati-v1',JSON.stringify(d)); return d.fatture.length; });

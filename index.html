@@ -173,7 +173,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.7.2';
+const VERSIONE = '0.8.0';
 
 const DEFAULT = {
   impostazioni: {
@@ -440,6 +440,9 @@ function home(){
   let avvisi='';
   if(!imp.piva || !imp.cf) avvisi+=`<div class="avviso">Per cominciare completa i <b>tuoi dati</b> (P.IVA, codice fiscale, regime). <a href="#impostazioni">Vai ai miei dati</a></div>`;
   if(!S.mandanti.length) avvisi+=`<div class="avviso">Aggiungi almeno una <b>casa mandante</b>. <a href="#mandanti">Vai alle mandanti</a></div>`;
+  { const da=S.fatture.filter(f=>!f.annullata&&f.sdi&&f.sdi.stato==='da inviare'), sc=S.fatture.filter(f=>!f.annullata&&f.sdi&&f.sdi.stato==='scartata'), rit=da.filter(sdiInRitardo);
+    if(sc.length) avvisi+=`<div class="avviso"><b>${sc.length} ${sc.length===1?'fattura scartata':'fatture scartate'}</b> dallo SdI: vanno corrette e reinviate entro 5 giorni. <a href="#fatture" onclick="filtroF={anno:'',sdi:'scartata'}">Vedi</a></div>`;
+    if(da.length) avvisi+=`<div class="avviso">${da.length} ${da.length===1?'documento da inviare':'documenti da inviare'} allo SdI${rit.length?` (<b>${rit.length} oltre i 12 giorni</b>)`:''}. <a href="#fatture" onclick="filtroF={anno:'',sdi:'da inviare'}">Vedi</a></div>`; }
   if(minimaleDi(an).fonte==='stimato') avvisi+=`<div class="avviso">Il minimale Enasarco ${an} non è ancora inserito: per ora uso quello del ${minimaleDi(an).da}. Quando Enasarco lo pubblica, scrivilo in <a href="#impostazioni">I miei dati</a>.</div>`;
   if(imp.massimaleSi!==false && massimaleDi(an).fonte==='stimato') avvisi+=`<div class="avviso">Il massimale Enasarco ${an} non è ancora inserito: per ora uso quello del ${massimaleDi(an).da}. Quando Enasarco lo pubblica (di solito a inizio anno) scrivilo in <a href="#impostazioni">I miei dati</a>.</div>`;
   const ub = S.meta.ultimoBackup;
@@ -702,18 +705,21 @@ function eseguiCsv(){
 }
 
 /* ---------- FATTURE ---------- */
-let filtroF={anno:new Date().getFullYear()};
+let filtroF={anno:new Date().getFullYear(), sdi:''};
 function tabFatture(l){
   return `<table><tr><th>N.</th><th class="nascondi-m">Data</th><th>Mandante</th><th class="n nascondi-m">Imponibile</th><th class="n"><span class="nascondi-m">Netto a pagare</span><span class="solo-i">Netto</span></th><th class="nascondi-m">Stato</th></tr>`+
-  l.map(f=>{ const st=f.annullata?'<span class="tag gr">Annullata</span>':isNC(f)?`<span class="tag gr">Nota di credito${f.rif?' su '+esc(f.rif.numero):''}</span>`:stornata(f)?'<span class="tag gr">Stornata</span>':f.pagata?`<span class="tag ok">Pagata ${dataIt(f.dataPagamento)}</span>`:(f.scadenza&&f.scadenza<oggi()?'<span class="tag no">Scaduta</span>':'<span class="tag att">Da incassare</span>');
+  l.map(f=>{ const st0=f.annullata?'<span class="tag gr">Annullata</span>':isNC(f)?`<span class="tag gr">Nota di credito${f.rif?' su '+esc(f.rif.numero):''}</span>`:stornata(f)?'<span class="tag gr">Stornata</span>':f.pagata?`<span class="tag ok">Pagata ${dataIt(f.dataPagamento)}</span>`:(f.scadenza&&f.scadenza<oggi()?'<span class="tag no">Scaduta</span>':'<span class="tag att">Da incassare</span>');
+  const st=st0+tagSdi(f);
   return `<tr class="click" onclick="vediFattura('${f.id}')"><td><b>${esc(f.numero)}</b><div class="solo-m muted">${dataIt(f.data)}</div></td><td class="nascondi-m">${dataIt(f.data)}</td><td>${esc(f.mandante.nome)}</td><td class="n nascondi-m">${isNC(f)?'− ':''}${eur(f.calc.provv)}</td><td class="n">${isNC(f)?'− '+eur(f.calc.netto):eur(residuo(f))}${!isNC(f)&&ncDi(f.id).length?`<div class="muted">residuo di ${eur(f.calc.netto)}</div>`:''}<div class="solo-m">${st}</div></td>
   <td class="nascondi-m">${st}</td></tr>`; }).join('')+`</table>`;
 }
 function fatture(){
-  const l=S.fatture.filter(f=>!filtroF.anno||anno(f.data)==filtroF.anno).sort((a,b)=>b.data.localeCompare(a.data)||b.progressivo-a.progressivo);
+  const l=S.fatture.filter(f=>(!filtroF.anno||anno(f.data)==filtroF.anno)&&(!filtroF.sdi||(filtroF.sdi==='nessuno'?!f.sdi:(f.sdi&&f.sdi.stato===filtroF.sdi)))).sort((a,b)=>b.data.localeCompare(a.data)||b.progressivo-a.progressivo);
   return `<h2>Fatture</h2>
-  <div class="btns"><button class="btn" onclick="nuovaFattura()">＋ Nuova fattura</button></div>
-  <div class="filtri"><select onchange="filtroF.anno=this.value;vai()"><option value="">Tutti gli anni</option>${opzAnni(filtroF.anno)}</select></div>
+  <div class="btns"><button class="btn" onclick="nuovaFattura()">＋ Nuova fattura</button><button class="btn sec" onclick="document.getElementById('fileRic').click()">📥 Carica ricevute SdI</button></div>
+  <input type="file" id="fileRic" accept=".xml,text/xml,application/xml" multiple style="display:none" onchange="caricaRicevute(this.files)">
+  <div class="filtri"><select onchange="filtroF.anno=this.value;vai()"><option value="">Tutti gli anni</option>${opzAnni(filtroF.anno)}</select>
+  <select onchange="filtroF.sdi=this.value;vai()">${[['','Tutti gli stati SdI'],['da inviare','SdI: da inviare'],['inviata','SdI: inviate, in attesa'],['scartata','SdI: scartate'],['consegnata','SdI: consegnate'],['non consegnata','SdI: messe a disposizione'],['nessuno','SdI: stato non indicato']].map(([v,t])=>`<option value="${v}" ${filtroF.sdi===v?'selected':''}>${t}</option>`).join('')}</select></div>
   <div class="card tab">${l.length?tabFatture(l):'<div class="vuoto">Nessuna fattura.</div>'}</div>`;
 }
 function prossimoNumero(an, tipo='TD01'){ return S.fatture.filter(f=>anno(f.data)===an&&(f.tipo||'TD01')===tipo).reduce((m,f)=>Math.max(m,f.progressivo),0)+1; }
@@ -801,6 +807,7 @@ function salvaFattura(){
   const sc=new Date(data); sc.setDate(sc.getDate()+num(imp.giorniPagamento));
   const dettaglio=ids.map(pid=>{const p=S.provvigioni.find(x=>x.id===pid); return {data:p.data,cliente:cli(p.clienteId)?.nome||'',riferimento:p.riferimento||'',accordo:accordoNome(p),venduto:p.venduto,percentuale:p.percentuale,provvigione:p.provvigione};});
   const f={id:uid(),progressivo:prog,numero:`${prog}/${anno(data)}`,data,mandanteId:mid,mandante:m,agente:imp,righe,calc:c,diciture:dicitureFattura(c,imp,m),dettaglio,provvigioniIds:ids,note:val('note'),scadenza:sc.toISOString().slice(0,10),pagata:false,dataPagamento:null,annullata:false,creata:new Date().toISOString()};
+  f.sdi={stato:'da inviare',storia:[]};
   S.fatture.push(f);
   ids.forEach(pid=>{S.provvigioni.find(p=>p.id===pid).fatturaId=f.id;});
   chiudiModal(); salva(); location.hash='#fatture'; vai(); vediFattura(f.id);
@@ -823,7 +830,7 @@ function vediFattura(fid){
     ${f.annullata?'':`<button class="btn rosso" onclick="annullaFattura('${fid}')">Annulla / elimina</button>`}
     <button class="btn sec" onclick="chiudiModal()">Chiudi</button>
   </div>
-  <p class="muted">Il file XML va caricato sul portale "Fatture e Corrispettivi" dell'Agenzia delle Entrate (o dato al tuo commercialista). L'invio automatico arriverà in una versione successiva.</p>`);
+  ${f.annullata?'':boxSdi(f)}`);
 }
 /* ---------- NOTA DI CREDITO ---------- */
 function formNC(fid){
@@ -886,6 +893,7 @@ function salvaNC(fid){
     diciture:[`Nota di credito a storno ${tot?'totale':'parziale'} della ${rifTxt}.`,...dicitureFattura(c,f.agente,f.mandante)],
     dettaglio: tot&&!ncDi(fid).length ? (f.dettaglio||[]) : [], provvigioniIds:[], liberate:libera,
     note:val('motivo'), scadenza:null, pagata:false, dataPagamento:null, annullata:false, creata:new Date().toISOString()};
+  n.sdi={stato:'da inviare',storia:[]};
   S.fatture.push(n);
   libera.forEach(pid=>{S.provvigioni.find(p=>p.id===pid).fatturaId=null;});
   salva(); location.hash='#fatture'; vai(); vediFattura(n.id);
@@ -1029,13 +1037,115 @@ function scaricaXml(fid){
   if(!a.indirizzo||!a.cap||!a.comune) manca.push('tuo indirizzo completo (via, CAP, comune)');
   if(!f.mandante.piva&&!f.mandante.cf) manca.push('P.IVA o codice fiscale della mandante');
   if(!f.mandante.indirizzo||!f.mandante.comune||(!f.mandante.cap&&(f.mandante.nazione||'IT')==='IT')) manca.push('indirizzo completo della mandante');
-  if(manca.length) return alert('Per il file XML manca: '+manca.join(', ')+'.\n\nCompleta i dati e crea di nuovo la fattura (la fattura conserva i dati del momento in cui è stata creata).');
-  if(!f.progressivoXml){ S.impostazioni.progressivoXml=(S.impostazioni.progressivoXml||0)+1; f.progressivoXml=progressivo5(S.impostazioni.progressivoXml); salva(); }
-  scarica(`IT${a.piva}_${f.progressivoXml}.xml`, xmlFattura(f), 'application/xml');
+  if(manca.length) return void alert('Per il file XML manca: '+manca.join(', ')+'.\n\nCompleta i dati e crea di nuovo la fattura (la fattura conserva i dati del momento in cui è stata creata).');
+  if(!f.progressivoXml){ // nome file sempre nuovo: mai riusare un progressivo già dato a un altro file
+    const usati=new Set(S.fatture.flatMap(x=>[x.progressivoXml,...((x.sdi&&x.sdi.storia)||[]).map(h=>(h.file||'').replace(/^.*_|\.xml$/g,''))]).filter(Boolean));
+    do{ S.impostazioni.progressivoXml=(S.impostazioni.progressivoXml||0)+1; f.progressivoXml=progressivo5(S.impostazioni.progressivoXml); }while(usati.has(f.progressivoXml));
+    salva(); }
+  const nome=nomeXml(f);
+  f.sdi=f.sdi||{stato:'da inviare',storia:[]}; if(!['inviata','consegnata','non consegnata'].includes(f.sdi.stato)) f.sdi.file=nome; salva();
+  scarica(nome, xmlFattura(f), 'application/xml');
+  return nome;
 }
+const nomeXml = f => `IT${f.agente.piva}_${f.progressivoXml}.xml`;
 function scarica(nome, testo, tipo){
   const b=new Blob([testo],{type:tipo}); const u=URL.createObjectURL(b);
   const l=document.createElement('a'); l.href=u; l.download=nome; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+
+/* ---------- INVIO ALLO SdI (portale gratuito "Fatture e Corrispettivi") ---------- */
+const PORTALE_AE='https://ivaservizi.agenziaentrate.gov.it/portale/';
+const SDI_NOMI={'da inviare':'da inviare','inviata':'inviata, in attesa di esito','consegnata':'consegnata','non consegnata':'messa a disposizione','scartata':'scartata'};
+const piuGiorni=(d,n)=>{const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10);};
+const sdiInRitardo=f=>!isNC(f) && f.sdi && f.sdi.stato==='da inviare' && oggi()>piuGiorni(f.data,12);
+function tagSdi(f){
+  if(f.annullata||!f.sdi) return '';
+  const st=f.sdi.stato;
+  if(st==='da inviare') return sdiInRitardo(f)?'<span class="tag no">SdI: in ritardo</span>':'<span class="tag att">SdI: da inviare</span>';
+  if(st==='scartata') return '<span class="tag no">SdI: scartata</span>';
+  if(st==='inviata') return '<span class="tag gr">SdI: inviata</span>';
+  return `<span class="tag ok">SdI: ${SDI_NOMI[st]}</span>`;
+}
+function setSdi(fid, stato, extra){
+  const f=S.fatture.find(x=>x.id===fid); f.sdi=f.sdi||{stato:'da inviare',storia:[]};
+  Object.assign(f.sdi, extra||{}); f.sdi.stato=stato;
+  if(stato==='inviata' && !f.sdi.inviata) f.sdi.inviata=oggi();
+  (f.sdi.storia=f.sdi.storia||[]).push({data:new Date().toISOString(),stato,file:f.sdi.file||''});
+  salva(); vai(); vediFattura(fid);
+}
+function boxSdi(f){
+  const s=f.sdi, fid=f.id, d=x=>x?dataIt(x.slice(0,10)):'';
+  const esiti=`<div class="btns"><button class="btn sec pic" onclick="setSdi('${fid}','consegnata',{esito:oggi()})">✔ Consegnata</button><button class="btn sec pic" onclick="setSdi('${fid}','non consegnata',{esito:oggi()})">Messa a disposizione</button><button class="btn sec pic" onclick="segnaScarto('${fid}')">✖ Scartata</button><button class="btn sec pic" onclick="document.getElementById('fileRic1').click()">📥 Carica ricevuta</button></div>
+    <input type="file" id="fileRic1" accept=".xml,text/xml,application/xml" multiple style="display:none" onchange="caricaRicevute(this.files)">`;
+  let h='';
+  if(!s) h=`<p>Stato non indicato (documento creato prima della versione 0.8).</p><div class="btns"><button class="btn sec pic" onclick="setSdi('${fid}','consegnata',{esito:oggi()})">Era già inviata e consegnata</button><button class="btn sec pic" onclick="setSdi('${fid}','da inviare')">Devo ancora inviarla</button></div>`;
+  else if(s.stato==='da inviare') h=`${sdiInRitardo(f)?`<div class="avviso">Andava inviata entro 12 giorni dalla data (entro il ${dataIt(piuGiorni(f.data,12))}). Inviala appena puoi e parlane con il commercialista.</div>`:''}
+    <p>Da inviare${isNC(f)?'':` entro il <b>${dataIt(piuGiorni(f.data,12))}</b>`}.</p><div class="btns"><button class="btn" onclick="guidaSdi('${fid}')">📤 Invia allo SdI (guida passo passo)</button><button class="btn sec pic" onclick="setSdi('${fid}','consegnata',{esito:oggi(),nota:'inviata da altri'})">L'ha inviata il commercialista</button></div>`;
+  else if(s.stato==='inviata') h=`<p>Inviata il ${d(s.inviata)}${s.file?` · file ${esc(s.file)}`:''}${s.id?` · n. SdI ${esc(s.id)}`:''}. Quando sul portale vedi l'esito (di solito in poche ore, al massimo 5 giorni), segnalo qui:</p>${esiti}`;
+  else if(s.stato==='consegnata') h=`<p>✔ Consegnata alla mandante${s.esito?' il '+d(s.esito):''}${s.id?` · n. SdI ${esc(s.id)}`:''}${s.nota?' ('+esc(s.nota)+')':''}. La fattura è emessa: non serve altro.</p><div class="btns"><button class="btn sec pic" onclick="setSdi('${fid}','inviata')">Cambia stato</button></div>`;
+  else if(s.stato==='non consegnata') h=`<p>Messa a disposizione${s.esito?' il '+d(s.esito):''}: lo SdI non è riuscito a recapitarla (es. PEC piena o codice destinatario mancante). <b>La fattura è comunque emessa</b>: la mandante la trova nella sua area riservata dell'Agenzia delle Entrate. Avvisala e mandale il PDF.</p><div class="btns"><button class="btn sec pic" onclick="setSdi('${fid}','inviata')">Cambia stato</button></div>`;
+  else if(s.stato==='scartata') h=`<div class="avviso"><b>Scartata dallo SdI</b>${s.esito?' il '+d(s.esito):''}: per il Fisco non è emessa.${s.errori?`<br>Motivo: ${esc(s.errori)}`:''}</div>
+    <p>Cosa fare: 1) correggi i dati sbagliati (tuoi in "I miei dati" o della mandante); 2) premi "Prepara nuovo invio": aggiorno nella fattura i dati anagrafici e creo un file con nome nuovo; 3) reinviala <b>entro 5 giorni</b> dallo scarto, con lo stesso numero e la stessa data.${!isNC(f)?' Se l\'errore riguarda gli importi, meglio annullarla e farne una nuova: chiedi al commercialista.':''}</p>
+    <div class="btns"><button class="btn" onclick="preparaReinvio('${fid}')">🔄 Prepara nuovo invio</button></div>`;
+  return `<div class="card" style="margin-top:12px"><h3 style="margin-top:0">Invio allo SdI ${tagSdi(f)}</h3>${h}</div>`;
+}
+function guidaSdi(fid){
+  const f=S.fatture.find(x=>x.id===fid);
+  apriModal(`<h2>Invia ${isNC(f)?'la nota di credito':'la fattura'} ${esc(f.numero)} allo SdI</h2>
+  <p class="muted">Con il portale gratuito "Fatture e Corrispettivi" dell'Agenzia delle Entrate. Serve SPID (o CIE).</p>
+  <div class="card"><h3 style="margin-top:0">1. Scarica il file</h3>
+   <div class="btns"><button class="btn" onclick="const n=scaricaXml('${fid}'); if(n){document.getElementById('nomeFileSdi').innerHTML='Scaricato: <b>'+n+'</b> (cartella Download)';}">⬇️ Scarica il file XML</button></div>
+   <p id="nomeFileSdi" class="muted">${f.sdi&&f.sdi.file?'Nome del file: <b>'+esc(f.sdi.file)+'</b>':''}</p></div>
+  <div class="card"><h3 style="margin-top:0">2. Caricalo sul portale</h3>
+   <div class="btns"><a class="btn" href="${PORTALE_AE}" target="_blank" rel="noopener">🌐 Apri Fatture e Corrispettivi</a></div>
+   <ol style="margin:6px 0 0 18px;padding:0">
+    <li>Entra con <b>SPID</b> o CIE.</li>
+    <li>Apri <b>Fatture e Corrispettivi</b>. Se ti chiede per chi operi, scegli <b>Me stesso</b> (la tua partita IVA).</li>
+    <li>Vai alla sezione di <b>trasmissione / invio</b> delle fatture elettroniche e scegli di <b>caricare un file</b> già pronto (non compilare una fattura nuova).</li>
+    <li>Scegli il file scaricato al passo 1 e <b>conferma l'invio</b>.</li>
+    <li>Il portale mostra l'invio con un numero (identificativo SdI): se vuoi, scrivilo qui sotto.</li>
+   </ol>
+   <p class="muted">Le voci del portale possono cambiare nome: cerca "Trasmissione" o "Invio file". Se il portale rifiuta subito il file, non segnare niente e scrivi a Claude il messaggio che vedi.</p></div>
+  <div class="card"><h3 style="margin-top:0">3. Segna l'invio</h3>
+   <label>Identificativo SdI (facoltativo)</label><input name="idSdi" inputmode="numeric">
+   <div class="btns"><button class="btn" onclick="setSdi('${fid}','inviata',{inviata:oggi(),id:val('idSdi')||''})">✔ Ho inviato il file</button><button class="btn sec" onclick="vediFattura('${fid}')">Indietro</button></div>
+   <p class="muted">Poi, quando sul portale vedi l'esito (in "Consultazione"), aprilo qui e segna se è stata consegnata o scartata. Puoi anche scaricare dal portale la ricevuta (file .xml) e caricarla con "📥 Carica ricevute SdI" nella pagina Fatture: la leggo io.</p></div>`);
+}
+function segnaScarto(fid){
+  const m=prompt('Motivo dello scarto (copialo dalla ricevuta del portale, es. codice errore 00305):','');
+  if(m===null) return;
+  setSdi(fid,'scartata',{esito:oggi(),errori:m.trim()});
+}
+function preparaReinvio(fid){
+  const f=S.fatture.find(x=>x.id===fid), i=S.impostazioni, m=mand(f.mandanteId);
+  if(!confirm('Aggiorno nella fattura i tuoi dati e quelli della mandante come sono adesso (nomi, indirizzi, partite IVA, codice destinatario, PEC) e preparo un file con nome nuovo. Numero, data e importi restano uguali. Procedo?')) return;
+  ['nome','cognome','denominazione','piva','cf','indirizzo','cap','comune','provincia','email','pec','telefono','iban','banca'].forEach(k=>f.agente[k]=i[k]);
+  if(m) ['nome','piva','cf','indirizzo','cap','comune','provincia','nazione','codDest','pec'].forEach(k=>f.mandante[k]=m[k]);
+  f.progressivoXml=null;
+  setSdi(fid,'da inviare',{file:'',id:'',inviata:'',esito:'',scartoPrec:(f.sdi&&f.sdi.errori)||''});
+}
+// Ricevute SdI (file .xml scaricati dal portale): RC consegna, MC mancata consegna, NS scarto, AT impossibilità di recapito
+function applicaRicevuta(testo){
+  const doc=new DOMParser().parseFromString(testo,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length) return {ok:false,motivo:'file non leggibile'};
+  const tipo=doc.documentElement.localName;
+  const t=n=>{ const e=doc.getElementsByTagNameNS('*',n)[0]||doc.getElementsByTagName(n)[0]; return e?e.textContent.trim():''; };
+  const stati={RicevutaConsegna:'consegnata',NotificaMancataConsegna:'non consegnata',AttestazioneTrasmissioneFattura:'non consegnata',NotificaScarto:'scartata'};
+  if(!stati[tipo]) return {ok:false,motivo:'non è una ricevuta di consegna o scarto ('+tipo+')'};
+  const nomeFile=t('NomeFile').replace(/\.p7m$/i,'');
+  const f=S.fatture.find(x=>x.sdi && (x.sdi.file===nomeFile || (x.progressivoXml && nomeXml(x)===nomeFile)));
+  if(!f) return {ok:false,motivo:'nessuna fattura con il file '+nomeFile};
+  const errori=[...doc.getElementsByTagNameNS('*','Errore')].map(e=>{const c=e.getElementsByTagNameNS('*','Codice')[0], d=e.getElementsByTagNameNS('*','Descrizione')[0]; return `${c?c.textContent.trim():''} ${d?d.textContent.trim():''}`.trim();}).join('; ');
+  const quando=(t('DataOraConsegna')||t('DataOraRicezione')||oggi()).slice(0,10);
+  f.sdi.stato=stati[tipo]; f.sdi.id=t('IdentificativoSdI')||f.sdi.id||''; f.sdi.esito=quando; if(!f.sdi.inviata) f.sdi.inviata=(t('DataOraRicezione')||quando).slice(0,10);
+  if(tipo==='NotificaScarto') f.sdi.errori=errori||'vedi ricevuta';
+  (f.sdi.storia=f.sdi.storia||[]).push({data:new Date().toISOString(),stato:f.sdi.stato,file:nomeFile,ricevuta:tipo});
+  return {ok:true,numero:f.numero,stato:f.sdi.stato,fid:f.id};
+}
+async function caricaRicevute(files){
+  const out=[];
+  for(const file of files){ let r; try{ r=applicaRicevuta(await file.text()); }catch(e){ r={ok:false,motivo:e.message}; } out.push(file.name+': '+(r.ok?`fattura ${r.numero} → ${SDI_NOMI[r.stato]}`:'non usata – '+r.motivo)); }
+  salva(); vai(); alert(out.join('\n')||'Nessun file.');
 }
 
 /* ---------- RIEPILOGHI ---------- */
@@ -1382,6 +1492,8 @@ function aiuto(){
    ['Ho sbagliato una fattura, cosa faccio?','Se NON l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI, apri la fattura e premi "Nota di credito": storno totale (e poi rifai la fattura giusta) oppure parziale.'],
    ['Come funziona la nota di credito?','Apri la fattura e premi "Nota di credito". Totale: annulla tutta la fattura (o quello che resta) e, se vuoi, rimette le provvigioni "da fatturare" per rifare la fattura giusta. Parziale: scrivi l\'imponibile da stornare (es. provvigione di un ordine annullato); IVA, ritenuta ed Enasarco si ricalcolano con le stesse percentuali della fattura. Le note hanno una numerazione propria (NC1/2026, NC2/2026…), PDF e file XML (tipo TD04, collegato alla fattura). Nei riepiloghi gli importi vengono sottratti. Fai verificare al commercialista le prime note.'],
    ['Come cerco qualcosa?','Tocca la lente 🔍 in alto a destra e scrivi: nome di un cliente o di una mandante, numero di fattura o di ordine, un importo (es. 248,00) o una data (es. 20/02/2026). Con più parole trovi solo ciò che le contiene tutte. Tocca un risultato per aprirlo.'],
+   ['Come invio la fattura allo SdI?','Apri la fattura e premi <b>📤 Invia allo SdI</b>: la guida ti fa scaricare il file XML e aprire il portale gratuito "Fatture e Corrispettivi" dell\'Agenzia delle Entrate (entri con SPID), dove carichi il file. Poi premi "Ho inviato il file". Quando sul portale vedi l\'esito, segnalo nella fattura (Consegnata, Messa a disposizione o Scartata) oppure scarica la ricevuta .xml e caricala con <b>📥 Carica ricevute SdI</b> nella pagina Fatture. Una fattura va inviata entro 12 giorni dalla sua data: la pagina iniziale ti ricorda quelle da inviare. L\'invio automatico con un intermediario arriverà più avanti.'],
+   ['La fattura è stata scartata: cosa faccio?','Per il Fisco una fattura scartata non è emessa. Leggi il motivo (codice errore) nella ricevuta, correggi i dati sbagliati (tuoi o della mandante), apri la fattura e premi <b>🔄 Prepara nuovo invio</b>: aggiorno i dati e creo un file con nome nuovo. Reinviala entro 5 giorni dallo scarto, con lo stesso numero e la stessa data. "Messa a disposizione" invece non è un errore: la fattura è emessa e la mandante la trova nella sua area riservata; avvisala.'],
    ['Cos\'è il minimale Enasarco?','È il contributo minimo annuo per ogni mandante (tua quota + quota mandante): per il 2026 1.026 € se sei monomandatario, 515 € se sei plurimandatario. Se in un anno, con una mandante, hai maturato provvigioni ma i contributi restano sotto il minimale, la mandante versa la differenza insieme al 4° trimestre (entro il 20 febbraio dell\'anno dopo) e può trattenerti la tua metà. Se in quell\'anno non hai maturato provvigioni, il minimale non è dovuto. Se il mandato è iniziato o finito durante l\'anno, scrivi le date nella scheda della mandante: il minimale si riduce per trimestri. Lo vedi in <b>Scadenze</b> ("Integrazione al minimale") e nei <b>Riepiloghi</b>. Non cambia le fatture. I valori dei nuovi anni si inseriscono in Altro → I miei dati.'],
    ['Come funziona il massimale Enasarco?','Per ogni mandante, l\'Enasarco si trattiene solo fino a un tetto annuo di provvigioni (2026: 30.478 € plurimandatario, 45.717 € monomandatario). L\'app somma le fatture della stessa mandante e dello stesso anno: la fattura che supera il tetto ha l\'Enasarco solo sulla parte che manca, le successive non lo hanno più, con la dicitura in fattura. Conta l\'anno in cui la provvigione è maturata, non la data della fattura: per questo nella nuova fattura c\'è "Anno di competenza". I valori ufficiali sono già inseriti; ogni anno nuovo va aggiunto in I miei dati quando Enasarco lo pubblica.'],
    ['A cosa serve la pagina Scadenze?','Mostra quando ogni mandante deve versare all\'Enasarco i contributi (ogni trimestre: 20 maggio, 20 agosto, 20 novembre, 20 febbraio) e il FIRR (entro il 31 marzo dell\'anno dopo), con gli importi stimati dalle tue fatture. Dopo la scadenza controlla sul portale inEnasarco che il versamento ci sia e spunta "Verificato". Con "Aggiungi al calendario" scarichi un file con un promemoria 5 giorni dopo ogni scadenza: aprilo e il telefono lo aggiunge al tuo calendario. Le scadenze vicine compaiono anche nella pagina iniziale. Su PC trovi Scadenze nel menu a sinistra, su telefono in Altro.'],

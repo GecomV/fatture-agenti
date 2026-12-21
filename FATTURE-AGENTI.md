@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.7.2)
+# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.8.0)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -18,7 +18,12 @@ Copyright Vincenzo Muià – file LICENSE.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
 - 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
-## Stato – versione 0.7.2 (21/12/2026)
+## Stato – versione 0.8.0 (21/12/2026)
+- v0.8: INVIO SdI tramite portale gratuito "Fatture e Corrispettivi" (SPID): guida passo passo (scarica XML,
+  apri portale, segna inviata), stati per documento (da inviare / inviata / consegnata / messa a disposizione /
+  scartata), lettura ricevute .xml (RC, MC, AT, NS), scarto -> "Prepara nuovo invio" (aggiorna anagrafiche,
+  nome file nuovo, stesso numero e data, entro 5 giorni). Avvisi in pagina iniziale; ritardo oltre 12 giorni.
+  Documenti creati prima della 0.8: stato "non indicato", da segnare a mano. Filtro per stato SdI.
 - v0.7.2: l'app installata (apre index.html) restava alla versione vecchia per la memoria del browser:
   il service worker ora chiede sempre al server (cache no-cache) e si aggiorna a ogni apertura.
 - v0.7.1: CORRETTO errore all'apertura con dati salvati ("Cannot access 'num' before initialization", nato in
@@ -60,6 +65,7 @@ Copyright Vincenzo Muià – file LICENSE.
 ## Da verificare col commercialista
 - Testi delle diciture; bollo ed Enasarco con mandanti estere; causale ritenuta (Q mono / R pluri).
 - Note di credito: numerazione separata NC (ok?), bollo sulle note senza IVA.
+- SdI: nome file (IT+P.IVA), reinvio dopo scarto con stesso numero/data.
 - Minimale: integrazione divisa a metà agente/mandante e calcolo per trimestri.
 
 ## Da fare – Vincenzo
@@ -70,4 +76,4 @@ Copyright Vincenzo Muià – file LICENSE.
 4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.
 
 ## Da fare – Claude (dopo ok)
-- Invio automatico SdI tramite intermediario – quando deciso.
+- Invio automatico SdI tramite intermediario (account + chiave solo sul dispositivo) – più avanti.

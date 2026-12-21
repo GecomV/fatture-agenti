@@ -27,6 +27,7 @@ Copyright Vincenzo Muià – file LICENSE.
   cancella tutto scollegano Drive. Icona stato in alto. Senza tocco Google non apre la finestra: dopo 1 ora
   di inattività l'allineamento riparte al primo tocco. Prova con Drive finto: tests/drive.js (da prova.js).
   v0.9.1: ID client Google inserito (progetto Google Cloud "fatture-agenti", app pubblicata, origine gecomv.github.io).
+  v0.9.2: pagina privacy.html (richiesta da Google). App Google "In produzione" (21/12), Branding compilato senza logo.
 - v0.8: INVIO SdI tramite portale gratuito "Fatture e Corrispettivi" (SPID): guida passo passo (scarica XML,
   apri portale, segna inviata), stati per documento (da inviare / inviata / consegnata / messa a disposizione /
   scartata), lettura ricevute .xml (RC, MC, AT, NS), scarto -> "Prepara nuovo invio" (aggiorna anagrafiche,
@@ -78,7 +79,7 @@ Copyright Vincenzo Muià – file LICENSE.
 
 ## Da fare – Vincenzo
 - 21/12: app installata e in uso con i dati reali (dati di esempio cancellati).
-1. Collegare Google Drive su ogni dispositivo (prima quello con i dati).
+1. 21/12: Drive collegato sul primo dispositivo (cartella creata). Collegare anche gli altri dispositivi.
 2. Far controllare al commercialista la prima fattura vera (PDF + XML) e le diciture, prima di inviarla.
 3. Da gennaio 2027: inserire massimale e minimale Enasarco 2027 in "I miei dati" quando pubblicato.
 4. Dire a Claude cosa cambiare o aggiungere dopo i primi giorni d'uso.

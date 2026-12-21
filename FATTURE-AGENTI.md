@@ -94,3 +94,19 @@ Copyright Vincenzo Muià – file LICENSE.
 
 ## Da fare – Claude (dopo ok)
 - Invio automatico SdI tramite intermediario (account + chiave solo sul dispositivo) – più avanti.
+
+## Idea (21/12): versione per altri – da fare in una NUOVA CHAT
+Richiesta di Vincenzo: rendere l'app disponibile ad altri, con nuovo nome e nuovo logo/icona (non Ge.Co.M.).
+Oltre agli agenti con mandato: AGENZIE DI RAPPRESENTANZA con o senza DEPOSITO, con o senza SUBAGENTI;
+anche loro devono poter inviare le fatture allo SdI.
+Proposta di Claude: progetto separato (nuovo repository copiato da questo), così l'app personale resta stabile.
+Da decidere all'inizio della nuova chat:
+- gratuita o a pagamento; per chi (agenti singoli, società di persone, srl); nome e logo;
+- società: Enasarco diverso (società di capitali: contributo a scaglioni, minimale non previsto), FIRR;
+- deposito: fatture di vendita/compensi di deposito, magazzino?;
+- subagenti: l'agenzia diventa preponente (provvigioni da pagare, fatture ricevute dai subagenti,
+  Enasarco e FIRR da versare per loro, ritenute da certificare);
+- invio SdI: portale con lo SPID di ciascuno (gratis) o intermediario per tutti (contratto e costi);
+- dati: restano sul dispositivo e sul Google Drive di ciascuno (niente server); verifica Google
+  dell'app (nome/logo) e informativa privacy/termini nuovi; responsabilità e avvertenze fiscali.
+

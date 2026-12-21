@@ -6,6 +6,7 @@ Copyright Vincenzo Muià – file LICENSE.
 
 ## Dove sta
 - Repository pubblico: GitHub GecomV/fatture-agenti (solo il programma). Questa scheda è qui.
+- Indirizzo dell'app (GitHub Pages, ramo main, cartella root): https://gecomv.github.io/fatture-agenti/
 - ATTENZIONE: il repository è pubblico. Qui niente dati personali, email, clienti o note riservate.
 - Copie di sicurezza dei dati: nel Google Drive personale di Vincenzo (mai nel repository).
 
@@ -15,7 +16,7 @@ Copyright Vincenzo Muià – file LICENSE.
 - Invio automatico SdI: previsto, per ora no (XML da caricare a mano o al commercialista).
 - Provvigioni: accordi per mandante (percentuali con nome e note) + sempre possibile l'importo a mano.
 - Diciture di legge automatiche e modificabili; esenzioni per mandante (UE/extra UE 7-ter, altra esenzione).
-- 21/12: repository PUBBLICO + GitHub Pages gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
+- 21/12: repository PUBBLICO + GitHub Pages ATTIVO gratuito per installare l'app su telefono/tablet (solo programma, dati mai).
 
 ## Stato – versione 0.2.0 (21/12/2026)
 - Mandanti con accordi provvigionali, note contratto, trattamento IVA, ritenuta sì/no, Enasarco sì/no.

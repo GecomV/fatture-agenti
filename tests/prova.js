@@ -83,7 +83,8 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
  for(const p of ['home','provvigioni','fatture','mandanti','clienti','riepiloghi','altro','impostazioni','aiuto','aspetto','diciture','scadenze']){ await pg.goto(U+'#'+p); }
  await b.close();
  const im=await require('./importa.js')(chromium); console.log('importa', JSON.stringify(im));
- if(im.r.n!==5||im.n2!==5||!im.t1||!im.t2||im.r.nc.join()!=='true,true'||!im.r.pag||!im.r.sdi||!im.r.xml||im.r.p!==3) errs.push('importazione'); errs.push(...im.errs);
+ if(im.r.n!==5||im.n2!==5||!im.t1||!im.t2||im.r.nc.join()!=='true,true'||!im.r.pag||!im.r.sdi||!im.r.xml||im.r.p!==3) errs.push('importazione');
+ if(JSON.stringify(im.s)!==JSON.stringify([['S1','TD01','2026-02-10',1000,0,1000,'2026-02-10',false],['S2','TD01','2026-03-10',100,22,122,'2026-03-10',false],['S3','TD04','2026-04-10',100,0,100,null,true]])) errs.push('fatture semplificate: '+JSON.stringify(im.s)); errs.push(...im.errs);
  const dr=await require('./drive.js')(chromium); console.log('drive', JSON.stringify(dr.r));
  const atteso=['ok',true,true,'ok',true,true,true,true,true,true,true,true,true,'☁️'];
  if(JSON.stringify(dr.r)!==JSON.stringify(atteso)) errs.push('drive: atteso '+JSON.stringify(atteso)); errs.push(...dr.errs);

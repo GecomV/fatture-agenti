@@ -176,7 +176,7 @@ footer.copy{color:var(--grigio);font-size:12px;text-align:center;padding:10px}
    Dati salvati solo su questo dispositivo (localStorage).
    ========================================================= */
 const CHIAVE = 'fatture-agenti-dati-v1';
-const VERSIONE = '0.11.0';
+const VERSIONE = '0.11.1';
 
 const DEFAULT = {
   impostazioni: {
@@ -1187,8 +1187,8 @@ function xmlDaBytes(b){
   if(t.startsWith('<')) return decodifica(b);
   if(/^MI/.test(t)){ const bin=atob(latin1(b).replace(/[^A-Za-z0-9+/=]/g,'')); b=Uint8Array.from(bin,c=>c.charCodeAt(0)); }
   if(b[0]!==0x30) return null;
-  const c=octetDaBer(b), l=latin1(c), i=l.indexOf('<?xml')>=0?l.indexOf('<?xml'):l.search(/<(\w+:)?FatturaElettronica[\s>]/);
-  const m=[...l.matchAll(/<\/(\w+:)?FatturaElettronica>/g)].pop();
+  const c=octetDaBer(b), l=latin1(c), i=l.indexOf('<?xml')>=0?l.indexOf('<?xml'):l.search(/<(\w+:)?FatturaElettronica(Semplificata)?[\s>]/);
+  const m=[...l.matchAll(/<\/(\w+:)?FatturaElettronica(Semplificata)?>/g)].pop();
   if(i<0||!m) return null;
   return decodifica(c.subarray(i, m.index+m[0].length));
 }
@@ -1213,10 +1213,20 @@ async function fileXml(nome,b){
   if(b[0]===0x50&&b[1]===0x4b&&b[2]===3&&b[3]===4){ const l=[]; for(const x of await unzip(b)) l.push(...await fileXml(x.nome,x.b)); return l; }
   const t=xmlDaBytes(b); return t?[{nome:nome.replace(/\.p7m$/i,''),testo:t}]:[{nome,errore:'non è un file XML di fattura'}];
 }
+// Fattura semplificata (FSM10): TD07 = fattura, TD08 = nota di credito. L'importo comprende l'IVA; non ha ritenute né scadenza.
+function corpoSemplificata(B,g,tutti,giorno,cliente,mio){
+  const dg=B.getElementsByTagName('DatiGeneraliDocumento')[0], col=B.getElementsByTagName('DatiFatturaRettificata')[0], t=g(dg,'TipoDocumento');
+  let imposta=0, totaleDoc=0;
+  const linee=tutti(B,'DatiBeniServizi').map(l=>{ const lordo=num(g(l,'Importo')), al=num(g(l,'Aliquota')), iva=g(l,'Imposta')?num(g(l,'Imposta')):r2(lordo-lordo/(1+al/100));
+    imposta=r2(imposta+iva); totaleDoc=r2(totaleDoc+lordo); return {descrizione:g(l,'Descrizione'),importo:r2(lordo-iva),natura:g(l,'Natura')}; });
+  return {tipo:{TD07:'TD01',TD08:'TD04'}[t]||t, semplificata:true, data:giorno(g(dg,'Data')), numero:g(dg,'Numero'), totaleDoc, causale:'', rit:[], linee, imposta, scadenza:'', pagamento:0,
+    collegata:col?{numero:g(col,'NumeroFR'),data:giorno(g(col,'DataFR'))}:null, cliente, mio};
+}
 // Legge un file FatturaPA e restituisce i documenti (uno per corpo)
 function leggiFatturaPA(testo){
   const d=new DOMParser().parseFromString(testo,'application/xml');
-  if(d.getElementsByTagName('parsererror').length || d.documentElement.localName!=='FatturaElettronica') return null;
+  if(d.getElementsByTagName('parsererror').length || !['FatturaElettronica','FatturaElettronicaSemplificata'].includes(d.documentElement.localName)) return null;
+  const semplice=d.documentElement.localName==='FatturaElettronicaSemplificata', giorno=x=>x.slice(0,10); // alcune date arrivano come 2026-01-31Z
   const g=(el,n)=>{ const e=el&&el.getElementsByTagName(n)[0]; return e?e.textContent.trim():''; }, tutti=(el,n)=>el?[...el.getElementsByTagName(n)]:[];
   const H=d.getElementsByTagName('FatturaElettronicaHeader')[0], ced=g(H,'CedentePrestatore')!==''?H.getElementsByTagName('CedentePrestatore')[0]:null, ces=H.getElementsByTagName('CessionarioCommittente')[0];
   const idIva=ces&&ces.getElementsByTagName('IdFiscaleIVA')[0], sede=ces&&ces.getElementsByTagName('Sede')[0];
@@ -1225,14 +1235,15 @@ function leggiFatturaPA(testo){
     codDest:g(H,'CodiceDestinatario'), pec:g(H,'PECDestinatario')};
   const mio={piva:g(ced&&ced.getElementsByTagName('IdFiscaleIVA')[0],'IdCodice'), cf:g(ced,'CodiceFiscale')};
   return tutti(d,'FatturaElettronicaBody').map(B=>{
+    if(semplice) return corpoSemplificata(B,g,tutti,giorno,cliente,mio);
     const dg=B.getElementsByTagName('DatiGeneraliDocumento')[0], col=B.getElementsByTagName('DatiFattureCollegate')[0];
     const rit=tutti(dg,'DatiRitenuta').map(r=>({tipo:g(r,'TipoRitenuta'),importo:num(g(r,'ImportoRitenuta')),aliquota:num(g(r,'AliquotaRitenuta'))}));
     const linee=tutti(B,'DettaglioLinee').map(l=>({descrizione:g(l,'Descrizione'),importo:num(g(l,'PrezzoTotale')),natura:g(l,'Natura')}));
-    return {tipo:g(dg,'TipoDocumento'), data:g(dg,'Data'), numero:g(dg,'Numero'), totaleDoc:num(g(dg,'ImportoTotaleDocumento')),
+    return {tipo:g(dg,'TipoDocumento'), data:giorno(g(dg,'Data')), numero:g(dg,'Numero'), totaleDoc:num(g(dg,'ImportoTotaleDocumento')),
       causale:tutti(dg,'Causale').map(x=>x.textContent.trim()).join(' '), rit, linee,
       imposta:tutti(B,'DatiRiepilogo').reduce((s,r)=>s+num(g(r,'Imposta')),0),
-      scadenza:g(B,'DataScadenzaPagamento'), pagamento:tutti(B,'DettaglioPagamento').reduce((s,r)=>s+num(g(r,'ImportoPagamento')),0),
-      collegata:col?{numero:g(col,'IdDocumento'),data:g(col,'Data')}:null, cliente, mio};
+      scadenza:giorno(g(B,'DataScadenzaPagamento')), pagamento:tutti(B,'DettaglioPagamento').reduce((s,r)=>s+num(g(r,'ImportoPagamento')),0),
+      collegata:col?{numero:g(col,'IdDocumento'),data:giorno(g(col,'Data'))}:null, cliente, mio};
   });
 }
 function fatturaDaImport(x, nomeFile, testo, unico, pagate, rep){
@@ -1259,7 +1270,7 @@ function fatturaDaImport(x, nomeFile, testo, unico, pagate, rep){
     righe:righeL.map(l=>({tipo:'provv',descrizione:l.descrizione,importo:l.importo})).concat(bolloL.map(l=>({tipo:'bollo',descrizione:l.descrizione,importo:l.importo}))),
     calc, diciture:x.causale?[x.causale]:[], dettaglio:[], provvigioniIds:[], note:'', scadenza:x.scadenza||x.data,
     pagata:!nc&&pagate, dataPagamento:!nc&&pagate?(x.scadenza||x.data):null, annullata:false, creata:new Date().toISOString(),
-    importata:true, nomeFileOriginale:nomeFile, xmlOriginale:unico?testo:null, sdi:{stato:'consegnata',nota:'importata dallo SdI',file:nomeFile,storia:[]}};
+    importata:true, semplificata:!!x.semplificata, nomeFileOriginale:nomeFile, xmlOriginale:unico?testo:null, sdi:{stato:'consegnata',nota:'importata dallo SdI',file:nomeFile,storia:[]}};
   if(nc){ const o=x.collegata&&S.fatture.find(z=>!isNC(z)&&z.numero===x.collegata.numero&&(!x.collegata.data||z.data===x.collegata.data));
     if(o){ f.rif={id:o.id,numero:o.numero,data:o.data}; f.stornoTotale=provv>=o.calc.provv-0.004; } }
   else { const pid=uid(); S.provvigioni.push({id:pid,data:x.data,mandanteId:m.id,provvigione:provv,modo:'manuale',riferimento:`Fattura ${x.numero} (importata)`,fatturaId:f.id}); f.provvigioniIds=[pid]; }
@@ -1787,7 +1798,7 @@ function aiuto(){
    ['Ho sbagliato una fattura, cosa faccio?','Se NON l\'hai ancora inviata ed è l\'ultima, "Annulla / elimina" la cancella e il numero torna libero. Se l\'hai già inviata allo SdI, apri la fattura e premi "Nota di credito": storno totale (e poi rifai la fattura giusta) oppure parziale.'],
    ['Come funziona la nota di credito?','Apri la fattura e premi "Nota di credito". Totale: annulla tutta la fattura (o quello che resta) e, se vuoi, rimette le provvigioni "da fatturare" per rifare la fattura giusta. Parziale: scrivi l\'imponibile da stornare (es. provvigione di un ordine annullato); IVA, ritenuta ed Enasarco si ricalcolano con le stesse percentuali della fattura. Le note hanno una numerazione propria (NC1/2026, NC2/2026…), PDF e file XML (tipo TD04, collegato alla fattura). Nei riepiloghi gli importi vengono sottratti. Fai verificare al commercialista le prime note.'],
    ['Come cerco qualcosa?','Tocca la lente 🔍 in alto a destra e scrivi: nome di un cliente o di una mandante, numero di fattura o di ordine, un importo (es. 248,00) o una data (es. 20/02/2026). Con più parole trovi solo ciò che le contiene tutte. Tocca un risultato per aprirlo.'],
-   ['Come importo le fatture già inviate allo SdI?','Sul portale "Fatture e Corrispettivi" (SPID) vai nella consultazione delle <b>fatture emesse</b>, scegli il periodo, seleziona le fatture e scaricale (file .xml, .p7m o un .zip con tutte). Poi nell\'app: <b>Fatture → 📂 Importa fatture già inviate</b> e scegli i file (anche tutti insieme). L\'app salta quelle già presenti e quelle non emesse da te, crea le mandanti/committenti che mancano e, per ogni fattura, la provvigione corrispondente. Controlla poi in Mandanti il tipo di rapporto di quelle nuove.'],
+   ['Come importo le fatture già inviate allo SdI?','Sul portale "Fatture e Corrispettivi" (SPID) vai nella consultazione delle <b>fatture emesse</b>, scegli il periodo, seleziona le fatture e scaricale (file .xml, .p7m o un .zip con tutte), anche una alla volta. Vanno bene sia le fatture ordinarie sia le <b>semplificate</b>. Poi nell\'app: <b>Fatture → 📂 Importa fatture già inviate</b> e scegli i file (anche tutti insieme). L\'app salta quelle già presenti e quelle non emesse da te, crea le mandanti/committenti che mancano e, per ogni fattura, la provvigione corrispondente. Controlla poi in Mandanti il tipo di rapporto di quelle nuove.'],
    ['Ho clienti senza mandato Enasarco (prestazioni occasionali): come faccio?','Nella scheda della mandante scegli <b>Tipo di rapporto: Occasionale, senza mandato</b>. Per lei l\'app non calcola Enasarco, FIRR, minimale e massimale; la ritenuta d\'acconto resta (se applicata). Le fatture si fanno come le altre: con le provvigioni registrate o con "Altre righe" (es. "Compenso per intermediazione occasionale"). Fai verificare al commercialista la dicitura e la causale della ritenuta.'],
    ['Come funziona il salvataggio su Google Drive?','In <b>Altro → Google Drive automatico</b> premi "Collega Google Drive" e accetta con il tuo account Google (una volta per dispositivo). Da quel momento ogni modifica si salva da sola nel file "fatture-agenti-dati.json" della cartella "Fatture Agenti" del tuo Drive, e quando apri l\'app su un altro dispositivo collegato trovi i dati aggiornati. Ogni giorno resta anche una copia (ultime 30). L\'icona in alto dice lo stato: ☁️ tutto salvato, 🔄 salvataggio in corso, 📴 senza internet (salva appena torna la linea), ⚠️ tocca lo schermo o "Ricollega" in Altro. Se modifichi gli stessi dati su due dispositivi senza internet, l\'app ti chiede quali tenere e salva l\'altra versione come copia. L\'app vede solo i file che ha creato lei, non il resto del tuo Drive.'],
    ['Come invio la fattura allo SdI?','Apri la fattura e premi <b>📤 Invia allo SdI</b>: la guida ti fa scaricare il file XML e aprire il portale gratuito "Fatture e Corrispettivi" dell\'Agenzia delle Entrate (entri con SPID), dove carichi il file. Poi premi "Ho inviato il file". Quando sul portale vedi l\'esito, segnalo nella fattura (Consegnata, Messa a disposizione o Scartata) oppure scarica la ricevuta .xml e caricala con <b>📥 Carica ricevute SdI</b> nella pagina Fatture. Una fattura va inviata entro 12 giorni dalla sua data: la pagina iniziale ti ricorda quelle da inviare. L\'invio automatico con un intermediario arriverà più avanti.'],

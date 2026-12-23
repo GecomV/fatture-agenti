@@ -1,4 +1,4 @@
-# FATTURE AGENTI – scheda (aggiornata 21/12/2026, v0.11.0)
+# FATTURE AGENTI – scheda (aggiornata 23/12/2026, v0.11.1)
 
 Progetto indipendente di Vincenzo Muià, per uso personale.
 Ispirazione funzionale: agentissimo.it (solo le funzioni; nome, aspetto e testi sono nostri).
@@ -24,6 +24,8 @@ Copyright Vincenzo Muià – file LICENSE.
   apple-touch su bianco). Colori dell'app dal logo: marrone #4a3418, oro #a68a55, fondo #f7f4ee; colore PDF
   predefinito #5c4019 (i vecchi predefiniti vengono convertiti). Pulsante "Usa il logo Ge.Co.M." in Aspetto.
   Tolte dal repository vecchie schermate di prova (solo dati di esempio).
+- v0.11.1: l'importazione legge anche le fatture SEMPLIFICATE (FSM10: TD07 = fattura, TD08 = nota di credito)
+  e le date con la "Z" finale. La data di incasso proposta resta quella della fattura: va corretta a mano.
 - v0.10: IMPORTA FATTURE GIÀ INVIATE (Fatture → Importa): file del portale .xml, .xml.p7m (anche a blocchi), .zip.
   Salta doppie e fatture di altre P.IVA; crea mandanti mancanti (rapporto dedotto: RT04 = mandato, estera =
   mandato senza Enasarco, altrimenti occasionale), una provvigione già fatturata per fattura, NC collegate,
